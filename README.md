@@ -15,6 +15,37 @@ Samsung Health ──► Health Connect ──► HealthBridge (Android 17)
 
 ---
 
+## Previews & Enclosure Concepts
+
+### Android App (Jetpack Compose)
+| Light Mode | Dark Mode |
+| :---: | :---: |
+| <img src="docs/images/android-bridge-light.png" alt="HealthBridge Android Dashboard Light Mode" width="280" /> | <img src="docs/images/android-bridge-dark.png" alt="HealthBridge Android Dashboard Dark Mode" width="280" /> |
+
+### Raspberry Pi 3 Dashboard — JRP7002 (`1024×600`)
+**Teal / Slate (live default with hourly steps):**
+
+![HealthBridge JRP7002 Dashboard Teal Theme](docs/images/dashboard-jrp7002-teal.png)
+
+**Purple / Green Theme Concept:**
+
+![HealthBridge JRP7002 Dashboard Purple and Green Theme](docs/images/dashboard-jrp7002-purple-green.png)
+
+### All-in-One 3D-Printable Enclosure Concepts
+Front 3/4 view + open-back mounting view showing the Raspberry Pi 3 bay, brass standoffs, passive cooling vents, and internal HDMI jumper:
+
+![All-in-One Raspberry Pi 3 and JRP7002 Enclosure Concept](docs/images/enclosure-concept.jpg)
+
+Planned expansion with **3 MX-style mechanical switches & keycaps** (wire directly to Pi 3 GPIO pins + `GND` using internal pull-ups):
+
+![Three Mechanical Switch Placement Options](docs/images/enclosure-switch-options.jpg)
+
+- **Top Edge:** Smallest footprint; keep switches forward of the top cooling vents.
+- **Front Chin:** Most stable/ergonomic to press straight down into the desk; adds ~25–30 mm depth.
+- **Right Side:** Instrument-panel feel next to the screen; adds ~25–30 mm width.
+
+---
+
 ## Features
 
 ### Android App (`app/`)
