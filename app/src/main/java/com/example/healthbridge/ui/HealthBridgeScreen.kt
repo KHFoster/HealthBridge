@@ -1,0 +1,1085 @@
+package com.example.healthbridge.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.HealthAndSafety
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.MonitorWeight
+import androidx.compose.material.icons.outlined.NetworkCheck
+import androidx.compose.material.icons.outlined.Router
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.WifiFind
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.example.healthbridge.data.health.HealthConnectAvailability
+import com.example.healthbridge.data.health.PermissionStatus
+import com.example.healthbridge.data.model.HealthSummary
+import com.example.healthbridge.data.model.MetricCategory
+import com.example.healthbridge.data.model.SyncResultSnapshot
+import com.example.healthbridge.data.preferences.SyncSettings
+import com.example.healthbridge.ui.theme.HealthBridgeTheme
+import com.example.healthbridge.ui.theme.StatusSuccess
+import com.example.healthbridge.ui.theme.StatusWarning
+import java.text.NumberFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private enum class BridgeTab(val label: String, val icon: ImageVector) {
+    BRIDGE("Bridge", Icons.Outlined.Sync),
+    SETTINGS("Settings", Icons.Outlined.Settings)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HealthBridgeScreen(
+    uiState: HealthBridgeUiState,
+    onSyncNow: () -> Unit,
+    onRefresh: () -> Unit,
+    onRequestHealthPermissions: () -> Unit,
+    onOpenHealthConnectSettings: () -> Unit,
+    onInstallOrUpdateHealthConnect: () -> Unit,
+    onRequestLocalNetworkPermission: () -> Unit,
+    onSaveServerConfig: (String, String) -> Unit,
+    onTestConnection: (String, String) -> Unit,
+    onToggleAutoSync: (Boolean) -> Unit,
+    onSelectInterval: (Int) -> Unit,
+    onSelectLookback: (Int) -> Unit,
+    onToggleUnmeteredWifi: (Boolean) -> Unit,
+    onToggleMetric: (MetricCategory, Boolean) -> Unit,
+    onDismissBanner: () -> Unit
+) {
+    var selectedTab by rememberSaveable { mutableStateOf(BridgeTab.BRIDGE) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiState.statusBanner) {
+        val message = uiState.statusBanner
+        if (message != null) {
+            snackbarHostState.showSnackbar(message)
+            onDismissBanner()
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            text = "HealthBridge",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Samsung Health → Raspberry Pi",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                actions = {
+                    if (selectedTab == BridgeTab.BRIDGE) {
+                        IconButton(onClick = onRefresh) {
+                            Icon(
+                                imageVector = Icons.Outlined.NetworkCheck,
+                                contentDescription = "Refresh status"
+                            )
+                        }
+                    }
+                }
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            NavigationBar {
+                BridgeTab.entries.forEach { tab ->
+                    NavigationBarItem(
+                        selected = selectedTab == tab,
+                        onClick = { selectedTab = tab },
+                        icon = { Icon(tab.icon, contentDescription = tab.label) },
+                        label = { Text(tab.label) }
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        when (selectedTab) {
+            BridgeTab.BRIDGE -> DashboardContent(
+                uiState = uiState,
+                contentPadding = innerPadding,
+                onSyncNow = onSyncNow,
+                onRequestHealthPermissions = onRequestHealthPermissions,
+                onInstallOrUpdateHealthConnect = onInstallOrUpdateHealthConnect,
+                onRequestLocalNetworkPermission = onRequestLocalNetworkPermission,
+                onTestConnection = {
+                    onTestConnection(uiState.settings.serverUrl, uiState.settings.apiToken)
+                },
+                onOpenSettings = { selectedTab = BridgeTab.SETTINGS }
+            )
+
+            BridgeTab.SETTINGS -> SettingsContent(
+                uiState = uiState,
+                contentPadding = innerPadding,
+                onSaveServerConfig = onSaveServerConfig,
+                onTestConnection = onTestConnection,
+                onToggleAutoSync = onToggleAutoSync,
+                onSelectInterval = onSelectInterval,
+                onSelectLookback = onSelectLookback,
+                onToggleUnmeteredWifi = onToggleUnmeteredWifi,
+                onToggleMetric = onToggleMetric,
+                onRequestHealthPermissions = onRequestHealthPermissions,
+                onOpenHealthConnectSettings = onOpenHealthConnectSettings
+            )
+        }
+    }
+}
+
+@Composable
+private fun DashboardContent(
+    uiState: HealthBridgeUiState,
+    contentPadding: PaddingValues,
+    onSyncNow: () -> Unit,
+    onRequestHealthPermissions: () -> Unit,
+    onInstallOrUpdateHealthConnect: () -> Unit,
+    onRequestLocalNetworkPermission: () -> Unit,
+    onTestConnection: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(contentPadding),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            SyncHeroCard(
+                uiState = uiState,
+                onSyncNow = onSyncNow
+            )
+        }
+
+        if (uiState.permissionStatus.availability != HealthConnectAvailability.AVAILABLE) {
+            item {
+                ActionCard(
+                    icon = Icons.Outlined.HealthAndSafety,
+                    title = if (uiState.permissionStatus.availability == HealthConnectAvailability.UPDATE_REQUIRED) {
+                        "Update Health Connect"
+                    } else {
+                        "Health Connect Unavailable"
+                    },
+                    description = if (uiState.permissionStatus.availability == HealthConnectAvailability.UPDATE_REQUIRED) {
+                        "Update Health Connect to read steps, heart rate, sleep, and body composition synced from Samsung Health."
+                    } else {
+                        "Install Health Connect on this device (Android 9+) and enable sync inside Samsung Health."
+                    },
+                    buttonLabel = "Open Play Store",
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    onClick = onInstallOrUpdateHealthConnect
+                )
+            }
+        } else if (!uiState.permissionStatus.allRequiredGranted) {
+            item {
+                ActionCard(
+                    icon = Icons.Outlined.HealthAndSafety,
+                    title = "Grant Health Connect Access",
+                    description = "${uiState.permissionStatus.missingCategoryPermissions.size} permission(s) needed to read your enabled Samsung Health metrics.",
+                    buttonLabel = "Grant Permissions",
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    onClick = onRequestHealthPermissions
+                )
+            }
+        }
+
+        if (uiState.requiresLocalNetworkPermission && !uiState.localNetworkPermissionGranted) {
+            item {
+                ActionCard(
+                    icon = Icons.Outlined.WifiFind,
+                    title = "Allow Local Network Access",
+                    description = "Android 17 requires Local Network permission to reach a Raspberry Pi at a local IP or .local hostname.",
+                    buttonLabel = "Allow Access",
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    onClick = onRequestLocalNetworkPermission
+                )
+            }
+        }
+
+        item {
+            TargetServerCard(
+                serverUrl = uiState.settings.serverUrl,
+                hasToken = uiState.settings.apiToken.isNotBlank(),
+                connectionTest = uiState.connectionTest,
+                onTestConnection = onTestConnection,
+                onOpenSettings = onOpenSettings
+            )
+        }
+
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Today's Snapshot",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                if (uiState.isLoadingPreview) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp
+                    )
+                }
+            }
+        }
+
+        item {
+            MetricGrid(
+                summary = uiState.latestSummary,
+                enabledMetrics = uiState.settings.enabledMetrics
+            )
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun SyncHeroCard(
+    uiState: HealthBridgeUiState,
+    onSyncNow: () -> Unit
+) {
+    val lastSync = uiState.settings.lastSync
+    val statusColor = when {
+        uiState.isSyncing -> MaterialTheme.colorScheme.primary
+        lastSync == null -> MaterialTheme.colorScheme.onSurfaceVariant
+        lastSync.success -> StatusSuccess
+        else -> MaterialTheme.colorScheme.error
+    }
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = when {
+                        lastSync == null -> Icons.Outlined.CloudOff
+                        lastSync.success -> Icons.Outlined.CheckCircle
+                        else -> Icons.Outlined.ErrorOutline
+                    },
+                    contentDescription = null,
+                    tint = statusColor,
+                    modifier = Modifier.size(28.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = when {
+                            uiState.isSyncing -> "Syncing to Raspberry Pi..."
+                            lastSync == null -> "Ready to sync"
+                            lastSync.success -> "Last sync succeeded"
+                            else -> "Last sync failed"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        text = if (lastSync != null) {
+                            "${formatTimestamp(lastSync.timestampEpochMs)} • ${lastSync.recordCount} records"
+                        } else {
+                            if (uiState.settings.autoSyncEnabled) {
+                                "Auto-sync every ${uiState.settings.syncIntervalMinutes} min"
+                            } else {
+                                "Tap Sync Now or enable auto-sync in Settings"
+                            }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    )
+                }
+            }
+
+            if (lastSync != null && lastSync.message.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)
+                ) {
+                    Text(
+                        text = lastSync.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
+            Button(
+                onClick = onSyncNow,
+                enabled = !uiState.isSyncing &&
+                    uiState.permissionStatus.availability == HealthConnectAvailability.AVAILABLE,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (uiState.isSyncing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Syncing...")
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.Sync,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Sync Now")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionCard(
+    icon: ImageVector,
+    title: String,
+    description: String,
+    buttonLabel: String,
+    containerColor: Color,
+    onClick: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(icon, contentDescription = null)
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall
+            )
+            OutlinedButton(onClick = onClick) {
+                Text(buttonLabel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TargetServerCard(
+    serverUrl: String,
+    hasToken: Boolean,
+    connectionTest: ConnectionTestState,
+    onTestConnection: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Router,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Raspberry Pi Endpoint",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = serverUrl,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                TextButton(onClick = onOpenSettings) {
+                    Text("Edit")
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = if (hasToken) "Bearer token configured" else "No auth token",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(
+                    onClick = onTestConnection,
+                    enabled = !connectionTest.isTesting
+                ) {
+                    if (connectionTest.isTesting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    Text("Test")
+                }
+            }
+
+            AnimatedVisibility(visible = connectionTest.message != null) {
+                Text(
+                    text = connectionTest.message.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (connectionTest.success == true) {
+                        StatusSuccess
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetricGrid(
+    summary: HealthSummary?,
+    enabledMetrics: Set<MetricCategory>
+) {
+    val numberFormat = remember { NumberFormat.getIntegerInstance() }
+    val stepsValue = summary?.steps?.let { numberFormat.format(it) } ?: "—"
+    val distanceValue = summary?.distanceMeters?.let {
+        String.format(Locale.getDefault(), "%.2f km", it / 1000.0)
+    } ?: "No distance"
+
+    val hrValue = summary?.latestHeartRateBpm?.let { "$it bpm" } ?: "—"
+    val hrDetail = buildString {
+        summary?.latestRestingHeartRateBpm?.let { append("Resting $it") }
+        summary?.latestSpo2Percent?.let {
+            if (isNotEmpty()) append(" • ")
+            append("SpO2 ${String.format(Locale.getDefault(), "%.0f%%", it)}")
+        }
+        if (isEmpty()) append("No RHR / SpO2")
+    }
+
+    val sleepValue = summary?.lastSleepMinutes?.let { mins ->
+        "${mins / 60}h ${mins % 60}m"
+    } ?: "—"
+
+    val caloriesValue = summary?.activeCaloriesKcal?.let {
+        "${it.toInt()} kcal"
+    } ?: "—"
+    val totalCalDetail = summary?.totalCaloriesKcal?.let {
+        "Total ${it.toInt()} kcal"
+    } ?: "Active energy"
+
+    val workoutsValue = summary?.workoutCount?.toString() ?: "—"
+
+    val weightValue = summary?.latestWeightKg?.let {
+        String.format(Locale.getDefault(), "%.1f kg", it)
+    } ?: "—"
+    val bodyFatDetail = summary?.latestBodyFatPercent?.let {
+        String.format(Locale.getDefault(), "Body fat %.1f%%", it)
+    } ?: "No body fat"
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            MetricTile(
+                modifier = Modifier.weight(1f),
+                icon = Icons.AutoMirrored.Outlined.DirectionsWalk,
+                title = "Steps",
+                value = stepsValue,
+                subtitle = distanceValue,
+                enabled = MetricCategory.STEPS_AND_DISTANCE in enabledMetrics
+            )
+            MetricTile(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Outlined.FavoriteBorder,
+                title = "Heart Rate",
+                value = hrValue,
+                subtitle = hrDetail,
+                enabled = MetricCategory.HEART_RATE in enabledMetrics
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            MetricTile(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Outlined.LocalFireDepartment,
+                title = "Calories",
+                value = caloriesValue,
+                subtitle = totalCalDetail,
+                enabled = MetricCategory.CALORIES in enabledMetrics
+            )
+            MetricTile(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Outlined.Bedtime,
+                title = "Sleep",
+                value = sleepValue,
+                subtitle = "Latest session",
+                enabled = MetricCategory.SLEEP in enabledMetrics
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            MetricTile(
+                modifier = Modifier.weight(1f),
+                icon = Icons.AutoMirrored.Outlined.DirectionsRun,
+                title = "Workouts",
+                value = workoutsValue,
+                subtitle = "In sync window",
+                enabled = MetricCategory.EXERCISES in enabledMetrics
+            )
+            MetricTile(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Outlined.MonitorWeight,
+                title = "Weight",
+                value = weightValue,
+                subtitle = bodyFatDetail,
+                enabled = MetricCategory.BODY_COMPOSITION in enabledMetrics
+            )
+        }
+    }
+}
+
+@Composable
+private fun MetricTile(
+    modifier: Modifier = Modifier,
+    icon: ImageVector,
+    title: String,
+    value: String,
+    subtitle: String,
+    enabled: Boolean
+) {
+    val alpha = if (enabled) 1f else 0.45f
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = alpha),
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha)
+                )
+            }
+            Text(
+                text = if (enabled) value else "Off",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha)
+            )
+            Text(
+                text = if (enabled) subtitle else "Disabled in Settings",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SettingsContent(
+    uiState: HealthBridgeUiState,
+    contentPadding: PaddingValues,
+    onSaveServerConfig: (String, String) -> Unit,
+    onTestConnection: (String, String) -> Unit,
+    onToggleAutoSync: (Boolean) -> Unit,
+    onSelectInterval: (Int) -> Unit,
+    onSelectLookback: (Int) -> Unit,
+    onToggleUnmeteredWifi: (Boolean) -> Unit,
+    onToggleMetric: (MetricCategory, Boolean) -> Unit,
+    onRequestHealthPermissions: () -> Unit,
+    onOpenHealthConnectSettings: () -> Unit
+) {
+    var urlInput by remember(uiState.settings.serverUrl) {
+        mutableStateOf(uiState.settings.serverUrl)
+    }
+    var tokenInput by remember(uiState.settings.apiToken) {
+        mutableStateOf(uiState.settings.apiToken)
+    }
+    var showToken by rememberSaveable { mutableStateOf(false) }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(contentPadding),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Raspberry Pi Server",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    OutlinedTextField(
+                        value = urlInput,
+                        onValueChange = { urlInput = it },
+                        label = { Text("Endpoint URL") },
+                        placeholder = { Text("http://raspberrypi.local:8000/api/health") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = tokenInput,
+                        onValueChange = { tokenInput = it },
+                        label = { Text("Bearer Token (optional)") },
+                        singleLine = true,
+                        visualTransformation = if (showToken) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { showToken = !showToken }) {
+                                Icon(
+                                    imageVector = if (showToken) {
+                                        Icons.Outlined.VisibilityOff
+                                    } else {
+                                        Icons.Outlined.Visibility
+                                    },
+                                    contentDescription = "Toggle token visibility"
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = { onSaveServerConfig(urlInput, tokenInput) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Save")
+                        }
+                        OutlinedButton(
+                            onClick = { onTestConnection(urlInput, tokenInput) },
+                            enabled = !uiState.connectionTest.isTesting,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            if (uiState.connectionTest.isTesting) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Text("Test")
+                            }
+                        }
+                    }
+                    AnimatedVisibility(visible = uiState.connectionTest.message != null) {
+                        Text(
+                            text = uiState.connectionTest.message.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (uiState.connectionTest.success == true) {
+                                StatusSuccess
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Sync Schedule",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Automatic background sync", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = "Uses WorkManager to push periodically",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = uiState.settings.autoSyncEnabled,
+                            onCheckedChange = onToggleAutoSync
+                        )
+                    }
+
+                    if (uiState.permissionStatus.isBackgroundReadSupported &&
+                        !uiState.permissionStatus.isBackgroundReadGranted
+                    ) {
+                        Text(
+                            text = "Note: Grant Health Connect background read permission so scheduled syncs can run while the app is closed.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = StatusWarning
+                        )
+                    }
+
+                    HorizontalDivider()
+
+                    Text(
+                        text = "Interval",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        SyncSettings.SUPPORTED_INTERVALS_MINUTES.forEach { minutes ->
+                            val label = if (minutes < 60) "${minutes}m" else "${minutes / 60}h"
+                            FilterChip(
+                                selected = uiState.settings.syncIntervalMinutes == minutes,
+                                onClick = { onSelectInterval(minutes) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Lookback window",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        SyncSettings.SUPPORTED_LOOKBACK_DAYS.forEach { days ->
+                            FilterChip(
+                                selected = uiState.settings.lookbackDays == days,
+                                onClick = { onSelectLookback(days) },
+                                label = { Text("${days}d") }
+                            )
+                        }
+                    }
+
+                    HorizontalDivider()
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Wi-Fi only", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = "Only upload on unmetered networks",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = uiState.settings.requireUnmeteredWifi,
+                            onCheckedChange = onToggleUnmeteredWifi
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Metrics to Sync",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    MetricCategory.entries.forEachIndexed { index, category ->
+                        if (index > 0) HorizontalDivider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = category.label,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(
+                                    text = category.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = category in uiState.settings.enabledMetrics,
+                                onCheckedChange = { checked -> onToggleMetric(category, checked) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Health Connect Permissions",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = onRequestHealthPermissions,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Request")
+                        }
+                        OutlinedButton(
+                            onClick = onOpenHealthConnectSettings,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Manage")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatTimestamp(epochMs: Long): String {
+    val formatter = DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.getDefault())
+    return Instant.ofEpochMilli(epochMs)
+        .atZone(ZoneId.systemDefault())
+        .format(formatter)
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun HealthBridgeDashboardPreview() {
+    HealthBridgeTheme {
+        HealthBridgeScreen(
+            uiState = HealthBridgeUiState(
+                settings = SyncSettings(
+                    serverUrl = "http://raspberrypi.local:8000/api/health",
+                    apiToken = "secret",
+                    autoSyncEnabled = true,
+                    syncIntervalMinutes = 60,
+                    lastSync = SyncResultSnapshot(
+                        timestampEpochMs = 1798138200000L,
+                        success = true,
+                        httpStatusCode = 200,
+                        recordCount = 148,
+                        message = "Uploaded 148 records (HTTP 200)"
+                    )
+                ),
+                permissionStatus = PermissionStatus(
+                    availability = HealthConnectAvailability.AVAILABLE,
+                    grantedPermissions = setOf("granted"),
+                    missingCategoryPermissions = emptySet(),
+                    isBackgroundReadSupported = true,
+                    isBackgroundReadGranted = true
+                ),
+                latestSummary = HealthSummary(
+                    steps = 8420,
+                    distanceMeters = 6350.0,
+                    activeCaloriesKcal = 412.0,
+                    totalCaloriesKcal = 2180.0,
+                    latestHeartRateBpm = 68,
+                    latestRestingHeartRateBpm = 58,
+                    latestSpo2Percent = 98.0,
+                    lastSleepMinutes = 452,
+                    latestWeightKg = 76.4,
+                    latestBodyFatPercent = 17.8,
+                    workoutCount = 2
+                )
+            ),
+            onSyncNow = {},
+            onRefresh = {},
+            onRequestHealthPermissions = {},
+            onOpenHealthConnectSettings = {},
+            onInstallOrUpdateHealthConnect = {},
+            onRequestLocalNetworkPermission = {},
+            onSaveServerConfig = { _, _ -> },
+            onTestConnection = { _, _ -> },
+            onToggleAutoSync = {},
+            onSelectInterval = {},
+            onSelectLookback = {},
+            onToggleUnmeteredWifi = {},
+            onToggleMetric = { _, _ -> },
+            onDismissBanner = {}
+        )
+    }
+}

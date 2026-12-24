@@ -1,0 +1,20 @@
+[Unit]
+Description=HealthBridge Samsung Health Receiver & Dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/healthbridge
+ExecStart=/usr/bin/python3 /home/pi/healthbridge/server.py
+Restart=always
+RestartSec=5
+Environment=HEALTHBRIDGE_HOST=0.0.0.0
+Environment=HEALTHBRIDGE_PORT=8000
+Environment=HEALTHBRIDGE_DB=/home/pi/healthbridge/healthbridge.db
+# Uncomment to require a matching Bearer token in the Android app Settings:
+# Environment=HEALTHBRIDGE_TOKEN=change-me-to-a-long-random-token
+
+[Install]
+WantedBy=multi-user.target

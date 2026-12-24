@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1024, initial-scale=1.0" />
+  <title>HealthBridge Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23132020'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='%234dd8c2'%3E%E2%99%A5%3C/text%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0a1212;
+      --surface: #121f1f;
+      --surface-alt: #182828;
+      --border: #233a39;
+      --text: #eef7f5;
+      --muted: #93b3ae;
+      --accent: #4dd8c2;
+      --accent-dim: rgba(77, 216, 194, 0.16);
+      --pink: #f48fb1;
+      --amber: #f5b951;
+      --blue: #64b5f6;
+      --purple: #b39ddb;
+      --green: #3ddc97;
+      --danger: #f27474;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at top right, #122a29 0%, var(--bg) 56%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif;
+      line-height: 1.25;
+      user-select: none;
+    }
+
+    /* Tuned specifically for JRP7002 7" non-touch display (1024 x 600) */
+    .screen {
+      width: 100vw;
+      height: 100vh;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 8px 12px 6px;
+      display: grid;
+      grid-template-rows: 44px minmax(0, 1fr) 14px;
+      gap: 7px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--accent-dim);
+      border: 1px solid rgba(77, 216, 194, 0.35);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      font-size: 0.72rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 0.74rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .clock {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      padding-left: 6px;
+      letter-spacing: -0.01em;
+    }
+
+    .clock-date {
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 500;
+      margin-left: 4px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.live { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.stale { background: var(--amber); }
+    .dot.error { background: var(--danger); }
+
+    /* Main non-scroll dashboard layout: 3x2 KPIs, 2 charts, sleep + workouts */
+    main.dashboard {
+      display: grid;
+      grid-template-rows: 184px minmax(0, 1fr) 128px;
+      gap: 7px;
+      min-height: 0;
+    }
+
+    .grid-kpi {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      min-height: 0;
+    }
+
+    .grid-charts {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      min-height: 0;
+    }
+
+    .grid-bottom {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      min-height: 0;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .kpi-card {
+      justify-content: center;
+      gap: 2px;
+      padding: 8px 14px;
+    }
+
+    .card-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .kpi-value {
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+
+    .kpi-unit {
+      font-size: 0.84rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-left: 3px;
+    }
+
+    .kpi-sub {
+      font-size: 0.76rem;
+      line-height: 1.35;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chart-wrap {
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      margin-top: 4px;
+    }
+
+    svg.chart {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .sleep-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .stage-bar {
+      display: flex;
+      width: 100%;
+      height: 22px;
+      border-radius: 7px;
+      overflow: hidden;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .legend {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px 12px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .workouts-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      margin-top: 4px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      table-layout: fixed;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 3.5px 4px;
+      line-height: 1.3;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    th:last-child, td:last-child {
+      text-align: right;
+      width: 66px;
+    }
+
+    th:nth-child(2), td:nth-child(2) {
+      width: 120px;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding-top: 2px;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      color: var(--muted);
+      padding: 24px;
+    }
+
+    .empty-state h2 {
+      color: var(--text);
+      font-size: 1.25rem;
+    }
+
+    .empty-state code {
+      padding: 7px 14px;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      color: var(--accent);
+      font-size: 0.92rem;
+    }
+
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.68rem;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Allow scrolling gracefully if opened on a very narrow phone screen */
+    @media (max-width: 700px) {
+      html, body { overflow: auto; }
+      .screen { height: auto; min-height: 100vh; grid-template-rows: auto auto auto; }
+      main.dashboard { grid-template-rows: auto auto auto; }
+      .grid-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; }
+      .grid-charts, .grid-bottom { grid-template-columns: 1fr; }
+      .chart-wrap { height: 160px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="screen">
+    <header>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">&#9829;</div>
+        <div>
+          <h1>HealthBridge</h1>
+          <p id="deviceLabel">Waiting for first sync...</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span class="pill">
+          <span id="statusDot" class="dot"></span>
+          <span id="statusText">Checking...</span>
+        </span>
+        <span class="pill" id="lastSyncPill">No sync yet</span>
+        <span class="clock"><span id="clockTime">--:--</span><span class="clock-date" id="clockDate"></span></span>
+      </div>
+    </header>
+
+    <section id="emptyState" class="empty-state hidden">
+      <h2>No health data received yet</h2>
+      <p>Open <strong>HealthBridge</strong> on your phone, configure this endpoint in Settings, and tap <strong>Sync Now</strong>.</p>
+      <code id="endpointHint">POST http://raspberrypi.local:8000/api/health</code>
+    </section>
+
+    <main id="dashboard" class="dashboard hidden">
+      <section class="grid-kpi">
+        <article class="card kpi-card">
+          <div class="card-label"><span>Steps Today</span><span>Activity</span></div>
+          <div class="kpi-value" id="kpiSteps">—</div>
+          <div class="kpi-sub" id="kpiDistance">—</div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="card-label"><span>Heart Rate</span><span>Vitals</span></div>
+          <div class="kpi-value"><span id="kpiHr">—</span><span class="kpi-unit" id="kpiHrUnit"></span></div>
+          <div class="kpi-sub" id="kpiVitalsSub">—</div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="card-label"><span>Calories</span><span>Energy</span></div>
+          <div class="kpi-value"><span id="kpiCalories">—</span><span class="kpi-unit" id="kpiCaloriesUnit"></span></div>
+          <div class="kpi-sub" id="kpiCaloriesSub">—</div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="card-label"><span>Sleep</span><span>Recovery</span></div>
+          <div class="kpi-value" id="kpiSleep">—</div>
+          <div class="kpi-sub" id="kpiSleepSub">Latest session</div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="card-label"><span>Workouts</span><span>Training</span></div>
+          <div class="kpi-value" id="kpiWorkouts">—</div>
+          <div class="kpi-sub" id="kpiWorkoutsSub">In sync window</div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="card-label"><span>Body Composition</span><span>Body</span></div>
+          <div class="kpi-value"><span id="kpiWeight">—</span><span class="kpi-unit" id="kpiWeightUnit"></span></div>
+          <div class="kpi-sub" id="kpiBodyFat">—</div>
+        </article>
+      </section>
+
+      <section class="grid-charts">
+        <article class="card">
+          <div class="card-label">
+            <span>Heart Rate Trend</span>
+            <span id="hrRangeLabel">Latest samples</span>
+          </div>
+          <div class="chart-wrap">
+            <svg id="hrChart" class="chart" viewBox="0 0 480 140" preserveAspectRatio="xMidYMid meet"></svg>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-label">
+            <span>Steps by Hour</span>
+            <span id="stepsRangeLabel">Today</span>
+          </div>
+          <div class="chart-wrap">
+            <svg id="stepsChart" class="chart" viewBox="0 0 480 140" preserveAspectRatio="xMidYMid meet"></svg>
+          </div>
+        </article>
+      </section>
+
+      <section class="grid-bottom">
+        <article class="card">
+          <div class="card-label">
+            <span>Latest Sleep Stages</span>
+            <span id="sleepSessionMeta">—</span>
+          </div>
+          <div class="sleep-body">
+            <div id="sleepStageBar" class="stage-bar"></div>
+            <div id="sleepLegend" class="legend"></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-label">
+            <span>Recent Workouts</span>
+            <span id="workoutTotalBadge">0 sessions</span>
+          </div>
+          <div class="workouts-body" id="workoutsContainer">
+            <p class="kpi-sub">No workouts in the latest sync window.</p>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <footer>
+      <span id="footerLeft">Auto-refresh every 30s</span>
+      <span id="footerRight">JRP7002 • 1024×600 • Local Pi Server</span>
+    </footer>
+  </div>
+
+  <script>
+    const REFRESH_MS = 30000;
+    const STAGE_COLORS = {
+      DEEP: "#3b82f6",
+      LIGHT: "#64b5f6",
+      REM: "#b39ddb",
+      SLEEPING: "#4dd8c2",
+      AWAKE: "#f5b951",
+      AWAKE_IN_BED: "#f5b951",
+      OUT_OF_BED: "#f27474",
+      UNKNOWN: "#5f7a77"
+    };
+
+    const $ = (id) => document.getElementById(id);
+    $("endpointHint").textContent = `POST ${window.location.origin}/api/health`;
+
+    function updateClock() {
+      const now = new Date();
+      $("clockTime").textContent = now.toLocaleTimeString([], {
+        hour: "numeric", minute: "2-digit"
+      });
+      $("clockDate").textContent = now.toLocaleDateString([], {
+        weekday: "short", month: "short", day: "numeric"
+      });
+    }
+
+    function fmtNum(n) {
+      return n == null ? "—" : Number(n).toLocaleString();
+    }
+
+    function fmtDuration(mins) {
+      if (mins == null) return "—";
+      const h = Math.floor(mins / 60);
+      const m = Math.round(mins % 60);
+      return `${h}h ${m}m`;
+    }
+
+    function fmtRelative(iso) {
+      if (!iso) return "Never";
+      const diffSec = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
+      if (diffSec < 60) return `${diffSec}s ago`;
+      if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+      if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+      return new Date(iso).toLocaleDateString();
+    }
+
+    function fmtDateTime(iso) {
+      if (!iso) return "—";
+      return new Date(iso).toLocaleString([], {
+        month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+      });
+    }
+
+    function setStatus(state, text) {
+      $("statusDot").className = "dot " + state;
+      $("statusText").textContent = text;
+    }
+
+    function drawLineChart(svgEl, points, color, unit) {
+      while (svgEl.firstChild) svgEl.removeChild(svgEl.firstChild);
+      const ns = "http://www.w3.org/2000/svg";
+      const W = 480, H = 140, padL = 34, padR = 10, padT = 10, padB = 22;
+
+      if (!points || points.length === 0) {
+        const t = document.createElementNS(ns, "text");
+        t.setAttribute("x", W / 2);
+        t.setAttribute("y", H / 2);
+        t.setAttribute("text-anchor", "middle");
+        t.setAttribute("fill", "#93b3ae");
+        t.setAttribute("font-size", "12");
+        t.textContent = "No heart rate samples yet";
+        svgEl.appendChild(t);
+        return;
+      }
+
+      const values = points.map((p) => p.y);
+      let min = Math.min(...values);
+      let max = Math.max(...values);
+      if (min === max) { min -= 5; max += 5; }
+      const range = max - min;
+
+      const xFor = (i) => padL + (points.length === 1 ? (W - padL - padR) / 2 : (i / (points.length - 1)) * (W - padL - padR));
+      const yFor = (v) => padT + (1 - (v - min) / range) * (H - padT - padB);
+
+      [min, min + range / 2, max].forEach((val) => {
+        const y = yFor(val);
+        const line = document.createElementNS(ns, "line");
+        line.setAttribute("x1", padL);
+        line.setAttribute("x2", W - padR);
+        line.setAttribute("y1", y);
+        line.setAttribute("y2", y);
+        line.setAttribute("stroke", "#233a39");
+        line.setAttribute("stroke-dasharray", "3 4");
+        svgEl.appendChild(line);
+
+        const lbl = document.createElementNS(ns, "text");
+        lbl.setAttribute("x", padL - 6);
+        lbl.setAttribute("y", y + 3.5);
+        lbl.setAttribute("text-anchor", "end");
+        lbl.setAttribute("fill", "#93b3ae");
+        lbl.setAttribute("font-size", "10");
+        lbl.textContent = `${Math.round(val)}`;
+        svgEl.appendChild(lbl);
+      });
+
+      const coords = points.map((p, i) => `${xFor(i).toFixed(1)},${yFor(p.y).toFixed(1)}`);
+      const baseline = H - padB;
+
+      const area = document.createElementNS(ns, "polygon");
+      area.setAttribute(
+        "points",
+        `${xFor(0).toFixed(1)},${baseline} ${coords.join(" ")} ${xFor(points.length - 1).toFixed(1)},${baseline}`
+      );
+      area.setAttribute("fill", color);
+      area.setAttribute("fill-opacity", "0.16");
+      svgEl.appendChild(area);
+
+      const poly = document.createElementNS(ns, "polyline");
+      poly.setAttribute("points", coords.join(" "));
+      poly.setAttribute("fill", "none");
+      poly.setAttribute("stroke", color);
+      poly.setAttribute("stroke-width", "2.4");
+      poly.setAttribute("stroke-linejoin", "round");
+      poly.setAttribute("stroke-linecap", "round");
+      svgEl.appendChild(poly);
+
+      const firstLbl = document.createElementNS(ns, "text");
+      firstLbl.setAttribute("x", padL);
+      firstLbl.setAttribute("y", H - 5);
+      firstLbl.setAttribute("fill", "#93b3ae");
+      firstLbl.setAttribute("font-size", "10");
+      firstLbl.textContent = points[0].label;
+      svgEl.appendChild(firstLbl);
+
+      if (points.length > 1) {
+        const lastLbl = document.createElementNS(ns, "text");
+        lastLbl.setAttribute("x", W - padR);
+        lastLbl.setAttribute("y", H - 5);
+        lastLbl.setAttribute("text-anchor", "end");
+        lastLbl.setAttribute("fill", "#93b3ae");
+        lastLbl.setAttribute("font-size", "10");
+        lastLbl.textContent = `${points[points.length - 1].label} (${Math.round(points[points.length - 1].y)} ${unit})`;
+        svgEl.appendChild(lastLbl);
+      }
+    }
+
+    function drawBarChart(svgEl, bars, color) {
+      while (svgEl.firstChild) svgEl.removeChild(svgEl.firstChild);
+      const ns = "http://www.w3.org/2000/svg";
+      const W = 480, H = 140, padL = 38, padR = 10, padT = 10, padB = 22;
+
+      if (!bars || bars.length === 0) {
+        const t = document.createElementNS(ns, "text");
+        t.setAttribute("x", W / 2);
+        t.setAttribute("y", H / 2);
+        t.setAttribute("text-anchor", "middle");
+        t.setAttribute("fill", "#93b3ae");
+        t.setAttribute("font-size", "12");
+        t.textContent = "No hourly step data yet";
+        svgEl.appendChild(t);
+        return;
+      }
+
+      const max = Math.max(...bars.map((b) => b.value), 1000);
+      const innerW = W - padL - padR;
+      const innerH = H - padT - padB;
+      const stepW = innerW / bars.length;
+      const barW = Math.min(34, Math.max(8, stepW * 0.64));
+
+      [0, max / 2, max].forEach((val) => {
+        const y = padT + (1 - val / max) * innerH;
+        const line = document.createElementNS(ns, "line");
+        line.setAttribute("x1", padL);
+        line.setAttribute("x2", W - padR);
+        line.setAttribute("y1", y);
+        line.setAttribute("y2", y);
+        line.setAttribute("stroke", "#233a39");
+        line.setAttribute("stroke-dasharray", "3 4");
+        svgEl.appendChild(line);
+
+        const lbl = document.createElementNS(ns, "text");
+        lbl.setAttribute("x", padL - 6);
+        lbl.setAttribute("y", y + 3.5);
+        lbl.setAttribute("text-anchor", "end");
+        lbl.setAttribute("fill", "#93b3ae");
+        lbl.setAttribute("font-size", "10");
+        lbl.textContent = val >= 1000 ? `${(val / 1000).toFixed(1)}k` : `${Math.round(val)}`;
+        svgEl.appendChild(lbl);
+      });
+
+      bars.forEach((bar, i) => {
+        const h = (bar.value / max) * innerH;
+        const x = padL + i * stepW + (stepW - barW) / 2;
+        const y = padT + innerH - h;
+
+        const rect = document.createElementNS(ns, "rect");
+        rect.setAttribute("x", x.toFixed(1));
+        rect.setAttribute("y", y.toFixed(1));
+        rect.setAttribute("width", barW.toFixed(1));
+        rect.setAttribute("height", Math.max(2, h).toFixed(1));
+        rect.setAttribute("rx", "4");
+        rect.setAttribute("fill", color);
+        svgEl.appendChild(rect);
+      });
+
+      const firstLbl = document.createElementNS(ns, "text");
+      firstLbl.setAttribute("x", padL);
+      firstLbl.setAttribute("y", H - 5);
+      firstLbl.setAttribute("fill", "#93b3ae");
+      firstLbl.setAttribute("font-size", "10");
+      firstLbl.textContent = bars[0].label;
+      svgEl.appendChild(firstLbl);
+
+      if (bars.length >= 5) {
+        const midIdx = Math.floor((bars.length - 1) / 2);
+        const midX = padL + midIdx * stepW + stepW / 2;
+        const midLbl = document.createElementNS(ns, "text");
+        midLbl.setAttribute("x", midX.toFixed(1));
+        midLbl.setAttribute("y", H - 5);
+        midLbl.setAttribute("text-anchor", "middle");
+        midLbl.setAttribute("fill", "#93b3ae");
+        midLbl.setAttribute("font-size", "10");
+        midLbl.textContent = bars[midIdx].label;
+        svgEl.appendChild(midLbl);
+      }
+
+      if (bars.length > 1) {
+        const lastLbl = document.createElementNS(ns, "text");
+        lastLbl.setAttribute("x", W - padR);
+        lastLbl.setAttribute("y", H - 5);
+        lastLbl.setAttribute("text-anchor", "end");
+        lastLbl.setAttribute("fill", "#93b3ae");
+        lastLbl.setAttribute("font-size", "10");
+        lastLbl.textContent = bars[bars.length - 1].label;
+        svgEl.appendChild(lastLbl);
+      }
+    }
+
+    function localDayKey(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function fmtHour(hour) {
+      const h = hour % 24;
+      if (h === 0) return "12 AM";
+      if (h < 12) return `${h} AM`;
+      if (h === 12) return "12 PM";
+      return `${h - 12} PM`;
+    }
+
+    function buildHourlyStepBars(stepEntries) {
+      const buckets = {};
+      (stepEntries || []).forEach((entry) => {
+        const count = Number(entry.count || 0);
+        if (count <= 0) return;
+        const startMs = Date.parse(entry.startTime);
+        const endMs = Date.parse(entry.endTime || entry.startTime);
+        if (!Number.isFinite(startMs)) return;
+        const safeEndMs = Number.isFinite(endMs) && endMs > startMs ? endMs : startMs;
+        const totalDur = Math.max(1, safeEndMs - startMs);
+        const source = entry.source || "default";
+
+        let cursor = startMs;
+        while (cursor <= safeEndMs) {
+          const curDate = new Date(cursor);
+          const nextHour = new Date(curDate);
+          nextHour.setMinutes(0, 0, 0);
+          nextHour.setHours(nextHour.getHours() + 1);
+          const sliceEnd = Math.min(safeEndMs, nextHour.getTime());
+          const portion = totalDur === 1
+            ? count
+            : count * (Math.max(1, sliceEnd - cursor) / totalDur);
+
+          const dayKey = localDayKey(curDate);
+          const hr = curDate.getHours();
+          buckets[dayKey] = buckets[dayKey] || {};
+          buckets[dayKey][hr] = buckets[dayKey][hr] || {};
+          buckets[dayKey][hr][source] = (buckets[dayKey][hr][source] || 0) + portion;
+
+          if (sliceEnd <= cursor) break;
+          cursor = sliceEnd;
+          if (cursor === safeEndMs && totalDur > 1) break;
+        }
+      });
+
+      const dayKeys = Object.keys(buckets).sort();
+      if (dayKeys.length === 0) return { bars: [], dayLabel: "No data" };
+
+      const todayKey = localDayKey(new Date());
+      const targetKey = buckets[todayKey] ? todayKey : dayKeys[dayKeys.length - 1];
+      const dayBuckets = buckets[targetKey];
+      const activeHours = Object.keys(dayBuckets).map(Number).sort((a, b) => a - b);
+
+      let minHour = activeHours[0];
+      let maxHour = activeHours[activeHours.length - 1];
+      if (maxHour - minHour < 5) {
+        minHour = Math.max(0, maxHour - 5);
+      }
+
+      const bars = [];
+      for (let h = minHour; h <= maxHour; h++) {
+        const bySource = dayBuckets[h];
+        const value = bySource
+          ? Math.round(Math.max(...Object.values(bySource)))
+          : 0;
+        bars.push({ value, label: fmtHour(h) });
+      }
+
+      const dayLabel = targetKey === todayKey
+        ? `Today • ${fmtHour(minHour)}–${fmtHour(maxHour)}`
+        : `${targetKey} • ${fmtHour(minHour)}–${fmtHour(maxHour)}`;
+
+      return { bars, dayLabel };
+    }
+
+    function renderSleepStages(sleepList) {
+      const bar = $("sleepStageBar");
+      const legend = $("sleepLegend");
+      bar.innerHTML = "";
+      legend.innerHTML = "";
+
+      if (!sleepList || sleepList.length === 0) {
+        $("sleepSessionMeta").textContent = "No sleep data";
+        legend.innerHTML = '<span class="legend-item">No sleep sessions in latest sync.</span>';
+        return;
+      }
+
+      const latest = sleepList[sleepList.length - 1];
+      $("sleepSessionMeta").textContent = `${fmtDateTime(latest.startTime)} • ${fmtDuration(latest.durationMinutes)}`;
+
+      const stages = latest.stages || [];
+      if (stages.length === 0) {
+        bar.innerHTML = `<div style="width:100%;background:${STAGE_COLORS.SLEEPING}"></div>`;
+        legend.innerHTML = `<span class="legend-item"><span class="swatch" style="background:${STAGE_COLORS.SLEEPING}"></span>Total: ${fmtDuration(latest.durationMinutes)}</span>`;
+        return;
+      }
+
+      const totalMs = Math.max(1, Date.parse(latest.endTime) - Date.parse(latest.startTime));
+      const totals = {};
+
+      stages.forEach((st) => {
+        const durMs = Math.max(0, Date.parse(st.endTime) - Date.parse(st.startTime));
+        const pct = (durMs / totalMs) * 100;
+        const color = STAGE_COLORS[st.stage] || STAGE_COLORS.UNKNOWN;
+        totals[st.stage] = (totals[st.stage] || 0) + durMs / 60000;
+
+        const seg = document.createElement("div");
+        seg.style.width = `${pct.toFixed(2)}%`;
+        seg.style.background = color;
+        bar.appendChild(seg);
+      });
+
+      Object.entries(totals).slice(0, 4).forEach(([stage, mins]) => {
+        const item = document.createElement("span");
+        item.className = "legend-item";
+        const color = STAGE_COLORS[stage] || STAGE_COLORS.UNKNOWN;
+        item.innerHTML = `<span class="swatch" style="background:${color}"></span>${stage.replace(/_/g, " ")}: ${fmtDuration(mins)}`;
+        legend.appendChild(item);
+      });
+    }
+
+    function renderWorkouts(exercises) {
+      const container = $("workoutsContainer");
+      const list = exercises || [];
+      $("workoutTotalBadge").textContent = `${list.length} session${list.length === 1 ? "" : "s"}`;
+
+      if (list.length === 0) {
+        container.innerHTML = '<p class="kpi-sub">No workouts in the latest sync window.</p>';
+        return;
+      }
+
+      // Cap to 3 rows so the table never overflows on 1024x600
+      const rows = list.slice(-3).reverse().map((w) => {
+        const name = (w.title || w.type || "WORKOUT").replace(/_/g, " ");
+        return `<tr>
+          <td>${escapeHtml(name)}</td>
+          <td>${fmtDateTime(w.startTime)}</td>
+          <td>${w.durationMinutes != null ? `${w.durationMinutes} min` : "—"}</td>
+        </tr>`;
+      }).join("");
+
+      container.innerHTML = `
+        <table>
+          <thead><tr><th>Workout</th><th>Started</th><th>Time</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function loadDashboard() {
+      try {
+        const latestRes = await fetch("/api/health/latest", { cache: "no-store" });
+        const latestData = await latestRes.json();
+
+        if (!latestData.hasData || !latestData.latest) {
+          $("emptyState").classList.remove("hidden");
+          $("dashboard").classList.add("hidden");
+          setStatus("stale", "Waiting");
+          $("lastSyncPill").textContent = "No sync yet";
+          return;
+        }
+
+        $("emptyState").classList.add("hidden");
+        $("dashboard").classList.remove("hidden");
+
+        const receivedAt = latestData.latest.receivedAt;
+        const payload = latestData.latest.payload || {};
+        const s = payload.summary || {};
+
+        const ageMin = (Date.now() - Date.parse(receivedAt)) / 60000;
+        setStatus(ageMin < 120 ? "live" : "stale", ageMin < 120 ? "Live" : "Stale");
+        $("lastSyncPill").textContent = `Synced ${fmtRelative(receivedAt)}`;
+        $("deviceLabel").textContent = payload.deviceModel || "Android Device";
+
+        $("kpiSteps").textContent = fmtNum(s.steps);
+        $("kpiDistance").textContent = s.distanceMeters != null
+          ? `${(s.distanceMeters / 1000).toFixed(2)} km`
+          : "No distance data";
+
+        $("kpiHr").textContent = s.latestHeartRateBpm != null ? fmtNum(s.latestHeartRateBpm) : "—";
+        $("kpiHrUnit").textContent = s.latestHeartRateBpm != null ? "bpm" : "";
+        const vitalsParts = [];
+        if (s.averageHeartRateBpm != null) vitalsParts.push(`Avg ${Math.round(s.averageHeartRateBpm)}`);
+        if (s.latestRestingHeartRateBpm != null) vitalsParts.push(`RHR ${s.latestRestingHeartRateBpm}`);
+        if (s.latestSpo2Percent != null) vitalsParts.push(`SpO2 ${Math.round(s.latestSpo2Percent)}%`);
+        $("kpiVitalsSub").textContent = vitalsParts.join(" • ") || "No RHR / SpO2";
+
+        $("kpiCalories").textContent = s.activeCaloriesKcal != null ? fmtNum(Math.round(s.activeCaloriesKcal)) : "—";
+        $("kpiCaloriesUnit").textContent = s.activeCaloriesKcal != null ? "kcal" : "";
+        $("kpiCaloriesSub").textContent = s.totalCaloriesKcal != null
+          ? `Total ${fmtNum(Math.round(s.totalCaloriesKcal))} kcal`
+          : "Active energy";
+
+        $("kpiSleep").textContent = fmtDuration(s.lastSleepMinutes);
+        $("kpiSleepSub").textContent = (payload.sleep && payload.sleep.length)
+          ? fmtDateTime(payload.sleep[payload.sleep.length - 1].endTime)
+          : "No sleep data";
+
+        $("kpiWorkouts").textContent = s.workoutCount != null ? fmtNum(s.workoutCount) : "0";
+
+        $("kpiWeight").textContent = s.latestWeightKg != null ? Number(s.latestWeightKg).toFixed(1) : "—";
+        $("kpiWeightUnit").textContent = s.latestWeightKg != null ? "kg" : "";
+        $("kpiBodyFat").textContent = s.latestBodyFatPercent != null
+          ? `Body fat ${Number(s.latestBodyFatPercent).toFixed(1)}%`
+          : "No body fat data";
+
+        const rawHr = payload.heartRate || [];
+        const step = Math.max(1, Math.ceil(rawHr.length / 60));
+        const hrPoints = rawHr
+          .filter((_, idx) => idx % step === 0 || idx === rawHr.length - 1)
+          .map((pt) => ({
+            y: Number(pt.bpm),
+            label: new Date(pt.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+          }));
+        $("hrRangeLabel").textContent = rawHr.length ? `${rawHr.length} samples` : "No samples";
+        drawLineChart($("hrChart"), hrPoints, "#f48fb1", "bpm");
+
+        const { bars: stepBars, dayLabel: stepsLabel } = buildHourlyStepBars(payload.steps || []);
+        $("stepsRangeLabel").textContent = stepsLabel;
+        drawBarChart($("stepsChart"), stepBars, "#4dd8c2");
+
+        renderSleepStages(payload.sleep || []);
+        renderWorkouts(payload.exercises || []);
+
+        $("footerLeft").textContent = `Updated ${new Date().toLocaleTimeString()} • Auto-refresh 30s`;
+      } catch (err) {
+        setStatus("error", "Offline");
+        $("footerLeft").textContent = `Server unreachable: ${err.message}`;
+      }
+    }
+
+    // Keyboard refresh fallback if a keyboard is attached
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "r" || e.key === "R") loadDashboard();
+    });
+
+    updateClock();
+    setInterval(updateClock, 15000);
+    loadDashboard();
+    setInterval(loadDashboard, REFRESH_MS);
+  </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+        Allows HTTP requests to user-configured Raspberry Pi endpoints on a home LAN
+        (for example, http://raspberrypi.local:8000 or http://192.168.1.50:8000).
+        Use HTTPS whenever exposing the server beyond a trusted local network.
+    -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

@@ -1,0 +1,400 @@
+#!/usr/bin/env python3
+"""HealthBridge receiver & dashboard server for Raspberry Pi 3.
+
+Pure Python 3 standard library (no pip installs, ~15 MB RAM):
+- ThreadingHTTPServer listening on 0.0.0.0:8000 (configurable via env vars)
+- SQLite storage (WAL mode) with automatic pruning for small SD cards
+- Optional Bearer token auth via HEALTHBRIDGE_TOKEN
+- Serves an offline-friendly responsive HTML/SVG dashboard at /
+"""
+
+from __future__ import annotations
+
+import hmac
+import json
+import os
+import signal
+import sqlite3
+import sys
+import threading
+from datetime import datetime, timezone
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+BASE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BASE_DIR / "static"
+
+DEFAULT_HOST = os.environ.get("HEALTHBRIDGE_HOST", "0.0.0.0")
+DEFAULT_PORT = int(os.environ.get("HEALTHBRIDGE_PORT", "8000"))
+DEFAULT_DB_PATH = Path(os.environ.get("HEALTHBRIDGE_DB", str(BASE_DIR / "healthbridge.db")))
+DEFAULT_TOKEN = os.environ.get("HEALTHBRIDGE_TOKEN", "").strip()
+DEFAULT_MAX_BODY_BYTES = int(os.environ.get("HEALTHBRIDGE_MAX_BODY_BYTES", str(10 * 1024 * 1024)))
+DEFAULT_MAX_SYNC_HISTORY = int(os.environ.get("HEALTHBRIDGE_MAX_SYNCS", "200"))
+
+
+def utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+class HealthDatabase:
+    """Thread-safe SQLite store optimized for Raspberry Pi 3 SD card longevity."""
+
+    def __init__(self, db_path: Path, max_syncs: int = DEFAULT_MAX_SYNC_HISTORY) -> None:
+        self.db_path = db_path
+        self.max_syncs = max(10, max_syncs)
+        self._lock = threading.Lock()
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+        self._init_schema()
+
+    def _init_schema(self) -> None:
+        with self._lock:
+            self._conn.execute("PRAGMA journal_mode=WAL;")
+            self._conn.execute("PRAGMA synchronous=NORMAL;")
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS syncs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    received_at TEXT NOT NULL,
+                    exported_at TEXT,
+                    window_start TEXT,
+                    window_end TEXT,
+                    device_model TEXT,
+                    steps INTEGER,
+                    distance_meters REAL,
+                    active_calories_kcal REAL,
+                    total_calories_kcal REAL,
+                    latest_heart_rate_bpm INTEGER,
+                    average_heart_rate_bpm REAL,
+                    latest_resting_heart_rate_bpm INTEGER,
+                    latest_spo2_percent REAL,
+                    last_sleep_minutes INTEGER,
+                    latest_weight_kg REAL,
+                    latest_body_fat_percent REAL,
+                    workout_count INTEGER,
+                    payload_json TEXT NOT NULL
+                )
+                """
+            )
+            self._conn.commit()
+
+    def store_payload(self, payload: dict[str, Any]) -> int:
+        summary = payload.get("summary") or {}
+        if not isinstance(summary, dict):
+            summary = {}
+
+        received_at = utc_now_iso()
+        serialized = json.dumps(payload, separators=(",", ":"))
+
+        with self._lock:
+            cur = self._conn.execute(
+                """
+                INSERT INTO syncs (
+                    received_at, exported_at, window_start, window_end, device_model,
+                    steps, distance_meters, active_calories_kcal, total_calories_kcal,
+                    latest_heart_rate_bpm, average_heart_rate_bpm,
+                    latest_resting_heart_rate_bpm, latest_spo2_percent,
+                    last_sleep_minutes, latest_weight_kg, latest_body_fat_percent,
+                    workout_count, payload_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    received_at,
+                    payload.get("exportedAt"),
+                    payload.get("windowStart"),
+                    payload.get("windowEnd"),
+                    payload.get("deviceModel"),
+                    summary.get("steps"),
+                    summary.get("distanceMeters"),
+                    summary.get("activeCaloriesKcal"),
+                    summary.get("totalCaloriesKcal"),
+                    summary.get("latestHeartRateBpm"),
+                    summary.get("averageHeartRateBpm"),
+                    summary.get("latestRestingHeartRateBpm"),
+                    summary.get("latestSpo2Percent"),
+                    summary.get("lastSleepMinutes"),
+                    summary.get("latestWeightKg"),
+                    summary.get("latestBodyFatPercent"),
+                    summary.get("workoutCount", 0),
+                    serialized,
+                ),
+            )
+            row_id = int(cur.lastrowid)
+            # Keep DB compact on Raspberry Pi SD cards
+            self._conn.execute(
+                """
+                DELETE FROM syncs
+                WHERE id NOT IN (
+                    SELECT id FROM syncs ORDER BY id DESC LIMIT ?
+                )
+                """,
+                (self.max_syncs,),
+            )
+            self._conn.commit()
+            return row_id
+
+    def get_latest(self) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT id, received_at, payload_json FROM syncs ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "id": row["id"],
+            "receivedAt": row["received_at"],
+            "payload": json.loads(row["payload_json"]),
+        }
+
+    def get_history(self, limit: int = 30) -> list[dict[str, Any]]:
+        safe_limit = max(1, min(limit, self.max_syncs))
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT
+                    id, received_at, exported_at, device_model,
+                    steps, distance_meters, active_calories_kcal, total_calories_kcal,
+                    latest_heart_rate_bpm, average_heart_rate_bpm,
+                    latest_resting_heart_rate_bpm, latest_spo2_percent,
+                    last_sleep_minutes, latest_weight_kg, latest_body_fat_percent,
+                    workout_count
+                FROM syncs
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (safe_limit,),
+            ).fetchall()
+        return [
+            {
+                "id": r["id"],
+                "receivedAt": r["received_at"],
+                "exportedAt": r["exported_at"],
+                "deviceModel": r["device_model"],
+                "steps": r["steps"],
+                "distanceMeters": r["distance_meters"],
+                "activeCaloriesKcal": r["active_calories_kcal"],
+                "totalCaloriesKcal": r["total_calories_kcal"],
+                "latestHeartRateBpm": r["latest_heart_rate_bpm"],
+                "averageHeartRateBpm": r["average_heart_rate_bpm"],
+                "latestRestingHeartRateBpm": r["latest_resting_heart_rate_bpm"],
+                "latestSpo2Percent": r["latest_spo2_percent"],
+                "lastSleepMinutes": r["last_sleep_minutes"],
+                "latestWeightKg": r["latest_weight_kg"],
+                "latestBodyFatPercent": r["latest_body_fat_percent"],
+                "workoutCount": r["workout_count"],
+            }
+            for r in reversed(rows)
+        ]
+
+    def get_sync_count(self) -> int:
+        with self._lock:
+            row = self._conn.execute("SELECT COUNT(*) AS cnt FROM syncs").fetchone()
+        return int(row["cnt"]) if row else 0
+
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
+
+
+class HealthBridgeServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(
+        self,
+        server_address: tuple[str, int],
+        db: HealthDatabase,
+        api_token: str = "",
+        max_body_bytes: int = DEFAULT_MAX_BODY_BYTES,
+    ) -> None:
+        self.db = db
+        self.api_token = api_token
+        self.max_body_bytes = max_body_bytes
+        super().__init__(server_address, HealthBridgeHandler)
+
+
+class HealthBridgeHandler(BaseHTTPRequestHandler):
+    server: HealthBridgeServer
+
+    def log_message(self, format: str, *args: Any) -> None:
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        sys.stdout.write(f"[{timestamp}] {self.address_string()} - {format % args}\n")
+        sys.stdout.flush()
+
+    def _send_json(self, status: int, body: dict[str, Any]) -> None:
+        data = json.dumps(body).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _send_file(self, path: Path, content_type: str) -> None:
+        if not path.is_file():
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "File not found"})
+            return
+        data = path.read_bytes()
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _is_authorized(self) -> bool:
+        expected = self.server.api_token
+        if not expected:
+            return True
+        auth_header = self.headers.get("Authorization", "")
+        if not auth_header.startswith("Bearer "):
+            return False
+        provided = auth_header[7:].strip()
+        return hmac.compare_digest(provided, expected)
+
+    def do_GET(self) -> None:
+        parsed = urlparse(self.path)
+        route = parsed.path.rstrip("/") or "/"
+
+        if route == "/" or route == "/index.html":
+            self._send_file(STATIC_DIR / "index.html", "text/html; charset=utf-8")
+            return
+
+        if route == "/healthz":
+            self._send_json(
+                HTTPStatus.OK,
+                {
+                    "status": "ok",
+                    "syncCount": self.server.db.get_sync_count(),
+                    "authRequired": bool(self.server.api_token),
+                    "serverTime": utc_now_iso(),
+                },
+            )
+            return
+
+        if route == "/api/health":
+            # Also serves the HealthBridge Android app's "Test" button (GET /api/health)
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            latest = self.server.db.get_latest()
+            self._send_json(
+                HTTPStatus.OK,
+                {
+                    "status": "ok",
+                    "syncCount": self.server.db.get_sync_count(),
+                    "latest": latest,
+                },
+            )
+            return
+
+        if route == "/api/health/latest":
+            latest = self.server.db.get_latest()
+            if latest is None:
+                self._send_json(HTTPStatus.OK, {"hasData": False, "latest": None})
+            else:
+                self._send_json(HTTPStatus.OK, {"hasData": True, "latest": latest})
+            return
+
+        if route == "/api/health/history":
+            query = parse_qs(parsed.query)
+            raw_limit = query.get("limit", ["30"])[0]
+            try:
+                limit = int(raw_limit)
+            except ValueError:
+                limit = 30
+            history = self.server.db.get_history(limit=limit)
+            self._send_json(HTTPStatus.OK, {"history": history})
+            return
+
+        self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown path: {parsed.path}"})
+
+    def do_POST(self) -> None:
+        parsed = urlparse(self.path)
+        route = parsed.path.rstrip("/")
+
+        if route != "/api/health":
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown path: {parsed.path}"})
+            return
+
+        if not self._is_authorized():
+            self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+            return
+
+        raw_length = self.headers.get("Content-Length")
+        if raw_length is None:
+            self._send_json(HTTPStatus.LENGTH_REQUIRED, {"error": "Content-Length header required"})
+            return
+
+        try:
+            content_length = int(raw_length)
+        except ValueError:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid Content-Length"})
+            return
+
+        if content_length <= 0:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Empty request body"})
+            return
+
+        if content_length > self.server.max_body_bytes:
+            self._send_json(
+                HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                {"error": f"Payload exceeds {self.server.max_body_bytes} bytes"},
+            )
+            return
+
+        raw_body = self.rfile.read(content_length)
+        try:
+            payload = json.loads(raw_body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"Invalid JSON: {exc}"})
+            return
+
+        if not isinstance(payload, dict):
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Expected a JSON object"})
+            return
+
+        sync_id = self.server.db.store_payload(payload)
+        self._send_json(
+            HTTPStatus.OK,
+            {
+                "ok": True,
+                "id": sync_id,
+                "receivedAt": utc_now_iso(),
+            },
+        )
+
+
+def main() -> None:
+    db = HealthDatabase(DEFAULT_DB_PATH)
+    server = HealthBridgeServer(
+        (DEFAULT_HOST, DEFAULT_PORT),
+        db=db,
+        api_token=DEFAULT_TOKEN,
+    )
+
+    def _shutdown(_signum: int, _frame: Any) -> None:
+        sys.stdout.write("\nShutting down HealthBridge server...\n")
+        threading.Thread(target=server.shutdown, daemon=True).start()
+
+    signal.signal(signal.SIGINT, _shutdown)
+    signal.signal(signal.SIGTERM, _shutdown)
+
+    auth_mode = "Bearer token enabled" if DEFAULT_TOKEN else "Open LAN (no token)"
+    print(f"HealthBridge server listening on http://{DEFAULT_HOST}:{DEFAULT_PORT}")
+    print(f"Dashboard: http://raspberrypi.local:{DEFAULT_PORT}/")
+    print(f"Ingest:    POST http://raspberrypi.local:{DEFAULT_PORT}/api/health ({auth_mode})")
+    print(f"Database:  {DEFAULT_DB_PATH}")
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
+        db.close()
+
+
+if __name__ == "__main__":
+    main()
