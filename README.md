@@ -120,7 +120,7 @@ Editable SVG/HTML sources for the diagrams and alternate purple/green dashboard 
   - Zero-scroll layout with live clock and Live/Stale status indicator
   - Balanced 3×2 KPI cards (Steps, Heart Rate, Calories, Sleep, Workouts, Body Composition)
   - Inline SVG **Heart Rate Trend** line chart and **Steps by Hour** bar chart (splits cross-hour intervals proportionally and deduplicates overlapping sources)
-  - Sleep stages breakdown bar and recent workouts table (capped to 3 rows)
+  - Sleep stages breakdown bar and **Accumulated Steps (YTD)** card showing monthly total, daily average, and progress toward a yearly step goal configurable in the Android app
   - Auto-refreshes every 30 seconds (`R` key fallback if a keyboard is attached)
 - Optional Bearer token auth via `HEALTHBRIDGE_TOKEN`.
 - Ready-to-use `systemd` unit (`healthbridge.service`) for auto-start on boot.

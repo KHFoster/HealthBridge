@@ -54,6 +54,10 @@ class HealthBridgeServerTest(unittest.TestCase):
                 "latestWeightKg": 76.4,
                 "latestBodyFatPercent": 17.8,
                 "workoutCount": 1,
+                "yearToDateSteps": 3418620,
+                "monthToDateSteps": 248910,
+                "dailyAverageSteps": 9523.0,
+                "yearlyStepGoal": 4000000,
             },
             "heartRate": [
                 {"time": "2026-12-24T18:00:00Z", "bpm": 66, "source": "shealth"},
@@ -106,7 +110,11 @@ class HealthBridgeServerTest(unittest.TestCase):
         with urlopen(f"{self.base_url}/api/health/latest") as resp:
             latest = json.loads(resp.read().decode("utf-8"))
             self.assertTrue(latest["hasData"])
-            self.assertEqual(latest["latest"]["payload"]["summary"]["steps"], 9100)
+            summary = latest["latest"]["payload"]["summary"]
+            self.assertEqual(summary["steps"], 9100)
+            self.assertEqual(summary["yearToDateSteps"], 3418620)
+            self.assertEqual(summary["monthToDateSteps"], 248910)
+            self.assertEqual(summary["yearlyStepGoal"], 4000000)
 
         with urlopen(f"{self.base_url}/api/health/history?limit=10") as resp:
             history = json.loads(resp.read().decode("utf-8"))

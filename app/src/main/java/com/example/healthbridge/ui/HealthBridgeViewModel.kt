@@ -92,7 +92,8 @@ class HealthBridgeViewModel(
             val summary = runCatching {
                 container.healthConnect.readPayload(
                     enabledMetrics = settings.enabledMetrics,
-                    lookbackDays = settings.lookbackDays
+                    lookbackDays = settings.lookbackDays,
+                    yearlyStepGoal = settings.yearlyStepGoal
                 ).summary
             }.getOrNull()
             _uiState.update {
@@ -209,6 +210,21 @@ class HealthBridgeViewModel(
     fun setMetricEnabled(category: MetricCategory, enabled: Boolean) {
         viewModelScope.launch {
             container.preferences.setMetricEnabled(category, enabled)
+        }
+    }
+
+    fun setYearlyStepGoal(goal: Long) {
+        val clamped = goal.coerceIn(
+            SyncSettings.MIN_YEARLY_STEP_GOAL,
+            SyncSettings.MAX_YEARLY_STEP_GOAL
+        )
+        viewModelScope.launch {
+            container.preferences.setYearlyStepGoal(clamped)
+            _uiState.update {
+                it.copy(
+                    statusBanner = "Yearly step goal saved (${String.format("%,d", clamped)} steps)."
+                )
+            }
         }
     }
 

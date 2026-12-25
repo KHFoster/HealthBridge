@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
                     onSelectLookback = viewModel::setLookbackDays,
                     onToggleUnmeteredWifi = viewModel::setRequireUnmeteredWifi,
                     onToggleMetric = viewModel::setMetricEnabled,
+                    onSaveYearlyStepGoal = viewModel::setYearlyStepGoal,
                     onDismissBanner = viewModel::clearBanner
                 )
             }

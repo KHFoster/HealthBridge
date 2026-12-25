@@ -33,6 +33,7 @@ import com.example.healthbridge.data.model.SleepSessionEntry
 import com.example.healthbridge.data.model.SleepStageEntry
 import com.example.healthbridge.data.model.StepsEntry
 import com.example.healthbridge.data.model.WeightEntry
+import com.example.healthbridge.data.preferences.SyncSettings
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -51,7 +52,9 @@ data class PermissionStatus(
     val grantedPermissions: Set<String>,
     val missingCategoryPermissions: Set<String>,
     val isBackgroundReadSupported: Boolean,
-    val isBackgroundReadGranted: Boolean
+    val isBackgroundReadGranted: Boolean,
+    val isHistoryReadSupported: Boolean = false,
+    val isHistoryReadGranted: Boolean = false
 ) {
     val allRequiredGranted: Boolean
         get() = availability == HealthConnectAvailability.AVAILABLE && missingCategoryPermissions.isEmpty()
@@ -82,11 +85,15 @@ class HealthConnectRepository(private val context: Context) {
 
     fun requestablePermissions(
         categories: Set<MetricCategory>,
-        includeBackground: Boolean
+        includeBackground: Boolean,
+        includeHistory: Boolean = true
     ): Set<String> = buildSet {
         addAll(permissionsFor(categories))
         if (includeBackground && isBackgroundReadSupported()) {
             add(BACKGROUND_READ_PERMISSION)
+        }
+        if (includeHistory && MetricCategory.STEPS_AND_DISTANCE in categories && isHistoryReadSupported()) {
+            add(HISTORY_READ_PERMISSION)
         }
     }
 
@@ -94,6 +101,13 @@ class HealthConnectRepository(private val context: Context) {
         val hc = client ?: return false
         return hc.features.getFeatureStatus(
             HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND
+        ) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+    }
+
+    fun isHistoryReadSupported(): Boolean {
+        val hc = client ?: return false
+        return hc.features.getFeatureStatus(
+            HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY
         ) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
     }
 
@@ -105,7 +119,9 @@ class HealthConnectRepository(private val context: Context) {
                 grantedPermissions = emptySet(),
                 missingCategoryPermissions = permissionsFor(enabledMetrics),
                 isBackgroundReadSupported = false,
-                isBackgroundReadGranted = false
+                isBackgroundReadGranted = false,
+                isHistoryReadSupported = false,
+                isHistoryReadGranted = false
             )
         }
 
@@ -114,34 +130,45 @@ class HealthConnectRepository(private val context: Context) {
             grantedPermissions = emptySet(),
             missingCategoryPermissions = permissionsFor(enabledMetrics),
             isBackgroundReadSupported = false,
-            isBackgroundReadGranted = false
+            isBackgroundReadGranted = false,
+            isHistoryReadSupported = false,
+            isHistoryReadGranted = false
         )
 
         val granted = hc.permissionController.getGrantedPermissions()
         val required = permissionsFor(enabledMetrics)
         val bgSupported = isBackgroundReadSupported()
+        val historySupported = isHistoryReadSupported()
         return PermissionStatus(
             availability = availability,
             grantedPermissions = granted,
             missingCategoryPermissions = required - granted,
             isBackgroundReadSupported = bgSupported,
-            isBackgroundReadGranted = bgSupported && BACKGROUND_READ_PERMISSION in granted
+            isBackgroundReadGranted = bgSupported && BACKGROUND_READ_PERMISSION in granted,
+            isHistoryReadSupported = historySupported,
+            isHistoryReadGranted = historySupported && HISTORY_READ_PERMISSION in granted
         )
     }
 
     suspend fun readPayload(
         enabledMetrics: Set<MetricCategory>,
         lookbackDays: Int,
+        yearlyStepGoal: Long = SyncSettings.DEFAULT_YEARLY_STEP_GOAL,
         now: Instant = Instant.now(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): HealthPayload {
         val hc = client ?: error("Health Connect is not available on this device.")
         val granted = hc.permissionController.getGrantedPermissions()
 
-        val startOfToday = LocalDate.now(zoneId).atStartOfDay(zoneId).toInstant()
+        val todayDate = LocalDate.now(zoneId)
+        val startOfToday = todayDate.atStartOfDay(zoneId).toInstant()
+        val startOfMonth = todayDate.withDayOfMonth(1).atStartOfDay(zoneId).toInstant()
+        val startOfYear = todayDate.withDayOfYear(1).atStartOfDay(zoneId).toInstant()
         val windowStart = now.minus(Duration.ofDays(lookbackDays.coerceIn(1, 30).toLong()))
         val range = TimeRangeFilter.between(windowStart, now)
         val todayRange = TimeRangeFilter.between(startOfToday, now)
+        val monthRange = TimeRangeFilter.between(startOfMonth, now)
+        val yearRange = TimeRangeFilter.between(startOfYear, now)
 
         val steps = if (MetricCategory.STEPS_AND_DISTANCE in enabledMetrics && READ_STEPS in granted) {
             readAllRecords(hc, StepsRecord::class, range).map { record ->
@@ -339,6 +366,31 @@ class HealthConnectRepository(private val context: Context) {
             }.getOrNull() ?: totalCalories.sumOf { it.kcal }.roundTo(1)
         } else null
 
+        val yearToDateSteps = if (MetricCategory.STEPS_AND_DISTANCE in enabledMetrics && READ_STEPS in granted) {
+            runCatching {
+                hc.aggregate(
+                    AggregateRequest(
+                        metrics = setOf(StepsRecord.COUNT_TOTAL),
+                        timeRangeFilter = yearRange
+                    )
+                )[StepsRecord.COUNT_TOTAL]
+            }.getOrNull() ?: todaySteps
+        } else null
+
+        val monthToDateSteps = if (MetricCategory.STEPS_AND_DISTANCE in enabledMetrics && READ_STEPS in granted) {
+            runCatching {
+                hc.aggregate(
+                    AggregateRequest(
+                        metrics = setOf(StepsRecord.COUNT_TOTAL),
+                        timeRangeFilter = monthRange
+                    )
+                )[StepsRecord.COUNT_TOTAL]
+            }.getOrNull() ?: todaySteps
+        } else null
+
+        val dayOfYear = todayDate.dayOfYear.coerceAtLeast(1)
+        val dailyAverageSteps = yearToDateSteps?.let { (it.toDouble() / dayOfYear).roundTo(1) }
+
         val avgHeartRate = if (heartRate.isNotEmpty()) {
             heartRate.map { it.bpm }.average().roundTo(1)
         } else null
@@ -355,7 +407,11 @@ class HealthConnectRepository(private val context: Context) {
             lastSleepMinutes = sleep.lastOrNull()?.durationMinutes,
             latestWeightKg = weight.lastOrNull()?.kg,
             latestBodyFatPercent = bodyFat.lastOrNull()?.percent,
-            workoutCount = exercises.size
+            workoutCount = exercises.size,
+            yearToDateSteps = yearToDateSteps,
+            monthToDateSteps = monthToDateSteps,
+            dailyAverageSteps = dailyAverageSteps,
+            yearlyStepGoal = yearlyStepGoal
         )
 
         val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
@@ -417,6 +473,7 @@ class HealthConnectRepository(private val context: Context) {
         val READ_WEIGHT = HealthPermission.getReadPermission(WeightRecord::class)
         val READ_BODY_FAT = HealthPermission.getReadPermission(BodyFatRecord::class)
         val BACKGROUND_READ_PERMISSION = HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND
+        val HISTORY_READ_PERMISSION = HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY
 
         val CATEGORY_PERMISSIONS: Map<MetricCategory, Set<String>> = mapOf(
             MetricCategory.STEPS_AND_DISTANCE to setOf(READ_STEPS, READ_DISTANCE),

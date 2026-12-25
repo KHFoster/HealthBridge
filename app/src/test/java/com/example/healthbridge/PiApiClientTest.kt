@@ -65,7 +65,13 @@ class PiApiClientTest {
             exportedAt = "2026-12-24T19:00:00Z",
             windowStart = "2026-12-23T19:00:00Z",
             windowEnd = "2026-12-24T19:00:00Z",
-            summary = HealthSummary(steps = 5000),
+            summary = HealthSummary(
+                steps = 5000,
+                yearToDateSteps = 3_418_620,
+                monthToDateSteps = 248_910,
+                dailyAverageSteps = 9_523.0,
+                yearlyStepGoal = 4_000_000
+            ),
             steps = listOf(
                 StepsEntry(
                     startTime = "2026-12-24T10:00:00Z",
@@ -87,6 +93,9 @@ class PiApiClientTest {
         assertEquals("Bearer my-secret-token", capturedRequest?.header("Authorization"))
         assertTrue(capturedBody.contains("\"schemaVersion\":1"))
         assertTrue(capturedBody.contains("\"steps\":5000"))
+        assertTrue(capturedBody.contains("\"yearToDateSteps\":3418620"))
+        assertTrue(capturedBody.contains("\"monthToDateSteps\":248910"))
+        assertTrue(capturedBody.contains("\"yearlyStepGoal\":4000000"))
         assertTrue(capturedBody.contains("com.sec.android.app.shealth"))
     }
 

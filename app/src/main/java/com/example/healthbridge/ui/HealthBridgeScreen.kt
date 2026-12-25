@@ -67,7 +67,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -110,6 +112,7 @@ fun HealthBridgeScreen(
     onSelectLookback: (Int) -> Unit,
     onToggleUnmeteredWifi: (Boolean) -> Unit,
     onToggleMetric: (MetricCategory, Boolean) -> Unit,
+    onSaveYearlyStepGoal: (Long) -> Unit,
     onDismissBanner: () -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(BridgeTab.BRIDGE) }
@@ -190,6 +193,7 @@ fun HealthBridgeScreen(
                 onSelectLookback = onSelectLookback,
                 onToggleUnmeteredWifi = onToggleUnmeteredWifi,
                 onToggleMetric = onToggleMetric,
+                onSaveYearlyStepGoal = onSaveYearlyStepGoal,
                 onRequestHealthPermissions = onRequestHealthPermissions,
                 onOpenHealthConnectSettings = onOpenHealthConnectSettings
             )
@@ -724,6 +728,7 @@ private fun SettingsContent(
     onSelectLookback: (Int) -> Unit,
     onToggleUnmeteredWifi: (Boolean) -> Unit,
     onToggleMetric: (MetricCategory, Boolean) -> Unit,
+    onSaveYearlyStepGoal: (Long) -> Unit,
     onRequestHealthPermissions: () -> Unit,
     onOpenHealthConnectSettings: () -> Unit
 ) {
@@ -732,6 +737,12 @@ private fun SettingsContent(
     }
     var tokenInput by remember(uiState.settings.apiToken) {
         mutableStateOf(uiState.settings.apiToken)
+    }
+    var stepGoalInput by remember(uiState.settings.yearlyStepGoal) {
+        mutableStateOf(uiState.settings.yearlyStepGoal.toString())
+    }
+    var stepGoalError by remember(uiState.settings.yearlyStepGoal) {
+        mutableStateOf<String?>(null)
     }
     var showToken by rememberSaveable { mutableStateOf(false) }
 
@@ -945,6 +956,97 @@ private fun SettingsContent(
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Yearly Step Goal",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Shown as a progress bar on your Raspberry Pi display.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        SyncSettings.SUPPORTED_YEARLY_STEP_GOALS.forEach { preset ->
+                            FilterChip(
+                                selected = uiState.settings.yearlyStepGoal == preset,
+                                onClick = {
+                                    stepGoalInput = preset.toString()
+                                    stepGoalError = null
+                                    onSaveYearlyStepGoal(preset)
+                                },
+                                label = { Text(formatGoalChipLabel(preset)) }
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = stepGoalInput,
+                            onValueChange = { raw ->
+                                stepGoalInput = raw.filter { it.isDigit() || it == ',' }
+                                stepGoalError = null
+                            },
+                            label = { Text("Custom steps / year") },
+                            singleLine = true,
+                            isError = stepGoalError != null,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = {
+                                val parsed = stepGoalInput.replace(",", "").toLongOrNull()
+                                if (parsed == null ||
+                                    parsed < SyncSettings.MIN_YEARLY_STEP_GOAL ||
+                                    parsed > SyncSettings.MAX_YEARLY_STEP_GOAL
+                                ) {
+                                    stepGoalError = "Enter 100,000 – 50,000,000"
+                                } else {
+                                    stepGoalError = null
+                                    onSaveYearlyStepGoal(parsed)
+                                }
+                            }
+                        ) {
+                            Text("Save")
+                        }
+                    }
+                    if (stepGoalError != null) {
+                        Text(
+                            text = stepGoalError.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    if (uiState.permissionStatus.isHistoryReadSupported &&
+                        !uiState.permissionStatus.isHistoryReadGranted
+                    ) {
+                        Text(
+                            text = "Note: Tap Request under Health Connect Permissions to grant historical data access for full-year YTD totals (beyond 30 days).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = StatusWarning
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
@@ -1019,6 +1121,15 @@ private fun SettingsContent(
     }
 }
 
+private fun formatGoalChipLabel(goal: Long): String {
+    val millions = goal / 1_000_000.0
+    return if (goal % 1_000_000L == 0L) {
+        "${goal / 1_000_000L}M"
+    } else {
+        String.format(Locale.US, "%.2f", millions).trimEnd('0').trimEnd('.') + "M"
+    }
+}
+
 private fun formatTimestamp(epochMs: Long): String {
     val formatter = DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.getDefault())
     return Instant.ofEpochMilli(epochMs)
@@ -1079,6 +1190,7 @@ private fun HealthBridgeDashboardPreview() {
             onSelectLookback = {},
             onToggleUnmeteredWifi = {},
             onToggleMetric = { _, _ -> },
+            onSaveYearlyStepGoal = {},
             onDismissBanner = {}
         )
     }

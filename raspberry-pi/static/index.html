@@ -282,52 +282,86 @@
       flex-shrink: 0;
     }
 
-    .workouts-body {
+    .ytd-body {
       flex: 1;
       display: flex;
       flex-direction: column;
-      justify-content: flex-start;
-      margin-top: 4px;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 2px;
       min-height: 0;
-      overflow: hidden;
     }
 
-    table {
+    .ytd-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ytd-total {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.05;
+    }
+
+    .ytd-pct {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .goal-track {
       width: 100%;
-      border-collapse: collapse;
-      font-size: 0.78rem;
-      table-layout: fixed;
+      height: 11px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      flex-shrink: 0;
     }
 
-    th, td {
-      text-align: left;
-      padding: 3.5px 4px;
-      line-height: 1.3;
-      border-bottom: 1px solid var(--border);
+    .goal-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent) 0%, var(--green) 100%);
+      transition: width 0.4s ease;
+    }
+
+    .ytd-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .ytd-stat {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .ytd-stat-label {
+      font-size: 0.64rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .ytd-stat-val {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-
-    th:last-child, td:last-child {
-      text-align: right;
-      width: 66px;
-    }
-
-    th:nth-child(2), td:nth-child(2) {
-      width: 120px;
-    }
-
-    th {
-      color: var(--muted);
-      font-weight: 600;
-      font-size: 0.68rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      padding-top: 2px;
-    }
-
-    tr:last-child td { border-bottom: none; }
 
     .empty-state {
       display: flex;
@@ -479,11 +513,31 @@
 
         <article class="card">
           <div class="card-label">
-            <span>Recent Workouts</span>
-            <span id="workoutTotalBadge">0 sessions</span>
+            <span>Accumulated Steps</span>
+            <span id="ytdGoalLabel">Goal • 4.0M</span>
           </div>
-          <div class="workouts-body" id="workoutsContainer">
-            <p class="kpi-sub">No workouts in the latest sync window.</p>
+          <div class="ytd-body">
+            <div class="ytd-top">
+              <div><span class="ytd-total" id="ytdSteps">—</span><span class="kpi-unit" id="ytdStepsUnit">steps</span></div>
+              <span class="ytd-pct" id="ytdPct">—</span>
+            </div>
+            <div class="goal-track">
+              <div class="goal-fill" id="ytdGoalFill"></div>
+            </div>
+            <div class="ytd-stats">
+              <div class="ytd-stat">
+                <span class="ytd-stat-label">This Month</span>
+                <span class="ytd-stat-val" id="mtdSteps">—</span>
+              </div>
+              <div class="ytd-stat">
+                <span class="ytd-stat-label">Daily Avg</span>
+                <span class="ytd-stat-val" id="dailyAvgSteps">—</span>
+              </div>
+              <div class="ytd-stat">
+                <span class="ytd-stat-label">To Goal</span>
+                <span class="ytd-stat-val" id="remainingGoalSteps">—</span>
+              </div>
+            </div>
           </div>
         </article>
       </section>
@@ -859,39 +913,51 @@
       });
     }
 
-    function renderWorkouts(exercises) {
-      const container = $("workoutsContainer");
-      const list = exercises || [];
-      $("workoutTotalBadge").textContent = `${list.length} session${list.length === 1 ? "" : "s"}`;
+    const DEFAULT_YEARLY_STEP_GOAL = 4000000;
 
-      if (list.length === 0) {
-        container.innerHTML = '<p class="kpi-sub">No workouts in the latest sync window.</p>';
+    function fmtGoalShort(goal) {
+      if (goal >= 1000000) {
+        const m = (goal / 1000000).toFixed(2).replace(/\.?0+$/, "");
+        return `${m}M`;
+      }
+      if (goal >= 1000) {
+        return `${Math.round(goal / 1000)}k`;
+      }
+      return fmtNum(goal);
+    }
+
+    function renderAccumulatedSteps(summary) {
+      const year = new Date().getFullYear();
+      const rawGoal = Number(summary.yearlyStepGoal);
+      const goal = Number.isFinite(rawGoal) && rawGoal > 0 ? rawGoal : DEFAULT_YEARLY_STEP_GOAL;
+      $("ytdGoalLabel").textContent = `${year} Goal • ${fmtGoalShort(goal)}`;
+
+      const ytd = summary.yearToDateSteps;
+      const mtd = summary.monthToDateSteps;
+      const avg = summary.dailyAverageSteps;
+
+      if (ytd == null) {
+        $("ytdSteps").textContent = "—";
+        $("ytdStepsUnit").textContent = "";
+        $("ytdPct").textContent = "No YTD data";
+        $("ytdGoalFill").style.width = "0%";
+        $("mtdSteps").textContent = mtd != null ? fmtNum(mtd) : "—";
+        $("dailyAvgSteps").textContent = avg != null ? `${fmtNum(Math.round(avg))}/d` : "—";
+        $("remainingGoalSteps").textContent = fmtNum(goal);
         return;
       }
 
-      // Cap to 3 rows so the table never overflows on 1024x600
-      const rows = list.slice(-3).reverse().map((w) => {
-        const name = (w.title || w.type || "WORKOUT").replace(/_/g, " ");
-        return `<tr>
-          <td>${escapeHtml(name)}</td>
-          <td>${fmtDateTime(w.startTime)}</td>
-          <td>${w.durationMinutes != null ? `${w.durationMinutes} min` : "—"}</td>
-        </tr>`;
-      }).join("");
+      const pct = (ytd / goal) * 100;
+      const clampedPct = Math.max(0, Math.min(100, pct));
+      const remaining = Math.max(0, goal - ytd);
 
-      container.innerHTML = `
-        <table>
-          <thead><tr><th>Workout</th><th>Started</th><th>Time</th></tr></thead>
-          <tbody>${rows}</tbody>
-        </table>`;
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+      $("ytdSteps").textContent = fmtNum(ytd);
+      $("ytdStepsUnit").textContent = "steps";
+      $("ytdPct").textContent = `${pct.toFixed(1)}%`;
+      $("ytdGoalFill").style.width = `${clampedPct.toFixed(2)}%`;
+      $("mtdSteps").textContent = mtd != null ? fmtNum(mtd) : "—";
+      $("dailyAvgSteps").textContent = avg != null ? `${fmtNum(Math.round(avg))}/d` : "—";
+      $("remainingGoalSteps").textContent = remaining === 0 ? "Reached!" : fmtNum(remaining);
     }
 
     async function loadDashboard() {
@@ -967,7 +1033,7 @@
         drawBarChart($("stepsChart"), stepBars, "#4dd8c2");
 
         renderSleepStages(payload.sleep || []);
-        renderWorkouts(payload.exercises || []);
+        renderAccumulatedSteps(s);
 
         $("footerLeft").textContent = `Updated ${new Date().toLocaleTimeString()} • Auto-refresh 30s`;
       } catch (err) {

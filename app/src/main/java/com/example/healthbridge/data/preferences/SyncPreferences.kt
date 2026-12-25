@@ -26,13 +26,18 @@ data class SyncSettings(
     val syncIntervalMinutes: Int = 60,
     val lookbackDays: Int = 1,
     val requireUnmeteredWifi: Boolean = true,
+    val yearlyStepGoal: Long = DEFAULT_YEARLY_STEP_GOAL,
     val enabledMetrics: Set<MetricCategory> = MetricCategory.entries.toSet(),
     val lastSync: SyncResultSnapshot? = null
 ) {
     companion object {
         const val DEFAULT_SERVER_URL = "http://raspberrypi.local:8000/api/health"
+        const val DEFAULT_YEARLY_STEP_GOAL = 4_000_000L
+        const val MIN_YEARLY_STEP_GOAL = 100_000L
+        const val MAX_YEARLY_STEP_GOAL = 50_000_000L
         val SUPPORTED_INTERVALS_MINUTES = listOf(15, 30, 60, 180, 360)
         val SUPPORTED_LOOKBACK_DAYS = listOf(1, 3, 7, 14)
+        val SUPPORTED_YEARLY_STEP_GOALS = listOf(2_000_000L, 3_000_000L, 3_650_000L, 4_000_000L, 5_000_000L)
     }
 }
 
@@ -45,6 +50,7 @@ class SyncPreferencesRepository(private val context: Context) {
         val SYNC_INTERVAL_MINUTES = intPreferencesKey("sync_interval_minutes")
         val LOOKBACK_DAYS = intPreferencesKey("lookback_days")
         val REQUIRE_UNMETERED = booleanPreferencesKey("require_unmetered_wifi")
+        val YEARLY_STEP_GOAL = longPreferencesKey("yearly_step_goal")
         val ENABLED_METRICS = stringSetPreferencesKey("enabled_metrics")
         val LAST_SYNC_TIME = longPreferencesKey("last_sync_time")
         val LAST_SYNC_SUCCESS = booleanPreferencesKey("last_sync_success")
@@ -83,6 +89,7 @@ class SyncPreferencesRepository(private val context: Context) {
             syncIntervalMinutes = prefs[Keys.SYNC_INTERVAL_MINUTES] ?: 60,
             lookbackDays = prefs[Keys.LOOKBACK_DAYS] ?: 1,
             requireUnmeteredWifi = prefs[Keys.REQUIRE_UNMETERED] ?: true,
+            yearlyStepGoal = prefs[Keys.YEARLY_STEP_GOAL] ?: SyncSettings.DEFAULT_YEARLY_STEP_GOAL,
             enabledMetrics = enabledMetrics,
             lastSync = lastSync
         )
@@ -116,6 +123,15 @@ class SyncPreferencesRepository(private val context: Context) {
     suspend fun setRequireUnmeteredWifi(required: Boolean) {
         context.syncDataStore.edit { prefs ->
             prefs[Keys.REQUIRE_UNMETERED] = required
+        }
+    }
+
+    suspend fun setYearlyStepGoal(goal: Long) {
+        context.syncDataStore.edit { prefs ->
+            prefs[Keys.YEARLY_STEP_GOAL] = goal.coerceIn(
+                SyncSettings.MIN_YEARLY_STEP_GOAL,
+                SyncSettings.MAX_YEARLY_STEP_GOAL
+            )
         }
     }
 

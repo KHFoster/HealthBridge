@@ -79,7 +79,11 @@ data class HealthSummary(
     val lastSleepMinutes: Long? = null,
     val latestWeightKg: Double? = null,
     val latestBodyFatPercent: Double? = null,
-    val workoutCount: Int = 0
+    val workoutCount: Int = 0,
+    val yearToDateSteps: Long? = null,
+    val monthToDateSteps: Long? = null,
+    val dailyAverageSteps: Double? = null,
+    val yearlyStepGoal: Long = 4_000_000L
 )
 
 @Serializable

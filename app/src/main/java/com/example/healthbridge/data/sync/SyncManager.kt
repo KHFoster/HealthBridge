@@ -63,7 +63,8 @@ class SyncManager(
         val payload = try {
             healthConnect.readPayload(
                 enabledMetrics = settings.enabledMetrics,
-                lookbackDays = settings.lookbackDays
+                lookbackDays = settings.lookbackDays,
+                yearlyStepGoal = settings.yearlyStepGoal
             )
         } catch (e: SecurityException) {
             val snapshot = SyncResultSnapshot(
