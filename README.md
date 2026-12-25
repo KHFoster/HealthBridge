@@ -46,6 +46,48 @@ Planned expansion with **3 MX-style mechanical switches & keycaps** (wire direct
 
 ---
 
+## Hardware Bill of Materials (BOM)
+
+Parts list for building the all-in-one **Raspberry Pi 3 + JRP7002 7" display** desk enclosure with **5 Cherry MX input switches**, low-profile internal HDMI, and rear USB-C power splitting into two Micro-USB plugs.
+
+### Core Electronics & Consumables
+| Qty | Item | Notes |
+| :---: | :--- | :--- |
+| 1 | **Raspberry Pi 3** (Model B / B+) + microSD card | Runs `server.py` + `1024×600` Chromium kiosk |
+| 1 | **JRP7002** 7" Non-Touch HDMI Display (`1024×600`) | Outer module ~`164.90 × 124.27 × 15.15 mm`; verify PCB holes with calipers |
+| 5 | **Cherry MX** mechanical switches + keycaps | `14 × 14 mm` plate cutout, `1.5 mm` plate thickness, `19.05 mm` spacing |
+| 1 | **5 V / 3 A USB-C power supply** | Plugs into the rear `#4090` USB-C breakout |
+| — | Hookup wire (**24–26 AWG** switches, **20–22 AWG** power) | Stranded silicone wire recommended inside enclosure |
+| — | Solder & heat-shrink tubing | For `#4090` power split, `#1826` Micro-B plugs, and switch joints |
+| — | M2 / M2.5 / M3 screws, brass standoffs & rubber feet | For Pi 3, JRP7002, `#4090`, back cover, and non-slip base |
+
+### Connectors, Internal Cabling & Tooling (DigiKey)
+| Qty | Category | DigiKey Part # | Manufacturer / Part # | Description |
+| :---: | :--- | :--- | :--- | :--- |
+| 5 | Switch Harness | `952-2033-ND` | Harwin `M20-1070500` | 2×5 (10-pos) 2.54 mm female crimp housing (fits Pi 3 Pins 11–20) |
+| 50 | Switch Harness | `952-2158-ND` | Harwin `M20-1180042` | Female crimp socket contact, gold-plated, 22–30 AWG *(6 needed + spares)* |
+| 1 | Tooling | `1528-350-ND` | Adafruit `350` *(Engineer PA-09)* | Precision hand crimper, 20–32 AWG (works for M20 & JST-XH) |
+| 2 | Internal HDMI | `1528-2362-ND` | Adafruit `3548` | DIY Straight Standard HDMI Plug A adapter |
+| 2 | Internal HDMI | `1528-2363-ND` | Adafruit `3549` | DIY Right-Angle (R-bend) Standard HDMI Plug A adapter |
+| 2 | Internal HDMI | `1528-2364-ND` | Adafruit `3550` | DIY Right-Angle (L-bend) Standard HDMI Plug A adapter |
+| 2 | Internal HDMI | `1528-2375-ND` | Adafruit `3561` | DIY HDMI FPC ribbon jumper, 20 cm (7.874") |
+| 2 | Internal HDMI | `1528-2376-ND` | Adafruit `3562` | DIY HDMI FPC ribbon jumper, 30 cm (11.8") |
+| 3 | Internal Power | `1528-1395-ND` | Adafruit `1826` | Slim DIY Micro-USB B 5-pos male solder plug *(2 needed + 1 spare)* |
+| 2 | Power Input | `1528-2873-ND` | Adafruit `4090` | USB-C breakout board w/ dual 5.1 kΩ CC pull-downs (5 V sink) |
+
+*(Optional: Adafruit `4218` / `1528-4218-ND` round panel-mount USB-C extension if not recessing `#4090` directly into the enclosure wall.)*
+
+### 5-Switch Raspberry Pi 3 GPIO Pinout (Active-LOW, Internal Pull-Ups)
+| Switch | Signal | Physical Pin | Common Return |
+| :--- | :--- | :---: | :--- |
+| **SW1** | `GPIO17` | **11** | `GND` (**Pin 14**) |
+| **SW2** | `GPIO27` | **13** | `GND` (**Pin 14**) |
+| **SW3** | `GPIO22` | **15** | `GND` (**Pin 14**) |
+| **SW4** | `GPIO23` | **16** | `GND` (**Pin 14**) |
+| **SW5** | `GPIO24` | **18** | `GND` (**Pin 14**) |
+
+---
+
 ## Features
 
 ### Android App (`app/`)
