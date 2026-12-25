@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #0d1418;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #eef5f4;
+  }
+  svg { width: 1280px; height: 720px; display: block; }
+  .dim { stroke: #4dd8c2; stroke-width: 1.4; fill: none; }
+  .dim-text { fill: #7ceee0; font-size: 13px; font-weight: 700; font-family: Consolas, monospace; }
+  .dim-sub { fill: #9bb4bc; font-size: 11px; }
+  .ext { stroke: #3b5860; stroke-width: 1; stroke-dasharray: 3 3; }
+</style>
+</head>
+<body>
+<svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#152228" stroke-width="1"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#4dd8c2"/>
+    </marker>
+    <marker id="arrowP" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#c084fc"/>
+    </marker>
+  </defs>
+
+  <rect width="1280" height="720" fill="#0d1418"/>
+  <rect width="1280" height="720" fill="url(#grid)"/>
+
+  <!-- Title Block -->
+  <text x="48" y="48" font-size="25" font-weight="700" fill="#f1f7f6" letter-spacing="-0.3">Cherry MX Switch Plate Cutout Specification (SolidWorks Ref)</text>
+  <text x="48" y="72" font-size="13.5" fill="#92aeb4">Standard 1u plate-mount footprint • All dimensions in millimeters (mm) • 5-switch row layout</text>
+  <line x1="48" y1="88" x2="1232" y2="88" stroke="#253b44" stroke-width="1.5"/>
+
+  <!-- ================= PANEL 1: SINGLE CUTOUT DETAIL (TOP LEFT) ================= -->
+  <rect x="48" y="110" width="520" height="310" rx="12" fill="#101a1f" stroke="#243a42" stroke-width="1.5"/>
+  <text x="70" y="138" font-size="12.5" font-weight="700" fill="#c084fc" letter-spacing="1.1">A. SINGLE SWITCH CUTOUT (TOP VIEW)</text>
+
+  <!-- Outer keycap footprint ghost (18.2 mm scaled 10px/mm = 182px, centered at 285, 270) -->
+  <rect x="194" y="179" width="182" height="182" rx="12" fill="none" stroke="#475d66" stroke-width="1.4" stroke-dasharray="6 4"/>
+  <text x="285" y="171" font-size="10.5" fill="#7c98a1" text-anchor="middle">1u keycap ghost (~18.0–18.4 mm)</text>
+
+  <!-- Plate cutout square: 14.0 mm -> 140 px (x: 215..355, y: 200..340) -->
+  <rect x="215" y="200" width="140" height="140" rx="3" fill="#091014" stroke="#f0f7f6" stroke-width="2.6"/>
+
+  <!-- Optional side clip notches (dashed preview inside sides) -->
+  <rect x="207" y="210" width="8" height="35" fill="rgba(192,132,252,0.18)" stroke="#c084fc" stroke-width="1.2" stroke-dasharray="3 2"/>
+  <rect x="207" y="295" width="8" height="35" fill="rgba(192,132,252,0.18)" stroke="#c084fc" stroke-width="1.2" stroke-dasharray="3 2"/>
+  <rect x="355" y="210" width="8" height="35" fill="rgba(192,132,252,0.18)" stroke="#c084fc" stroke-width="1.2" stroke-dasharray="3 2"/>
+  <rect x="355" y="295" width="8" height="35" fill="rgba(192,132,252,0.18)" stroke="#c084fc" stroke-width="1.2" stroke-dasharray="3 2"/>
+
+  <!-- Centerlines -->
+  <line x1="176" y1="270" x2="394" y2="270" stroke="#31515a" stroke-width="1" stroke-dasharray="8 4 2 4"/>
+  <line x1="285" y1="184" x2="285" y2="374" stroke="#31515a" stroke-width="1" stroke-dasharray="8 4 2 4"/>
+
+  <!-- Horizontal 14.00 dimension (bottom) -->
+  <line x1="215" y1="342" x2="215" y2="392" class="ext"/>
+  <line x1="355" y1="342" x2="355" y2="392" class="ext"/>
+  <line x1="219" y1="382" x2="351" y2="382" class="dim" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <rect x="250" y="372" width="70" height="20" rx="4" fill="#101a1f"/>
+  <text x="285" y="387" class="dim-text" text-anchor="middle">14.00</text>
+
+  <!-- Vertical 14.00 dimension (left) -->
+  <line x1="158" y1="200" x2="213" y2="200" class="ext"/>
+  <line x1="158" y1="340" x2="213" y2="340" class="ext"/>
+  <line x1="168" y1="204" x2="168" y2="336" class="dim" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <rect x="132" y="259" width="70" height="22" rx="4" fill="#101a1f"/>
+  <text x="167" y="275" class="dim-text" text-anchor="middle">14.00</text>
+
+  <!-- Corner radius callout + optional clip note (right side) -->
+  <path d="M 355 202 L 408 182 L 542 182" fill="none" stroke="#4dd8c2" stroke-width="1.2"/>
+  <text x="412" y="177" class="dim-text" font-size="11.5">R0.2–0.5 max</text>
+  <text x="412" y="196" class="dim-sub">(sharp corners preferred)</text>
+
+  <path d="M 363 228 L 406 250 L 542 250" fill="none" stroke="#c084fc" stroke-width="1.2"/>
+  <text x="410" y="245" fill="#d8b4fe" font-size="11.5" font-weight="700">Optional clip notches</text>
+  <text x="410" y="266" class="dim-sub">0.8 × 3.5 mm (×4)</text>
+  <text x="410" y="282" class="dim-sub">Helps snaps lock cleanly</text>
+
+  <text x="410" y="318" fill="#89a8b1" font-size="11">FDM print tip:</text>
+  <text x="410" y="334" class="dim-sub">Plain 14.0×14.0 works;</text>
+  <text x="410" y="349" class="dim-sub">add +0.1–0.2 mm if snug.</text>
+
+  <!-- ================= PANEL 2: SIDE CROSS-SECTION (TOP RIGHT) ================= -->
+  <rect x="592" y="110" width="640" height="310" rx="12" fill="#101a1f" stroke="#243a42" stroke-width="1.5"/>
+  <text x="614" y="138" font-size="12.5" font-weight="700" fill="#c084fc" letter-spacing="1.1">B. PLATE THICKNESS &amp; ENCLOSURE STEP (SIDE SECTION)</text>
+
+  <!-- Thick enclosure wall (3.5mm -> 70px tall? Scale nicely: 1mm = 18px) -->
+  <!-- 3.5mm = 63px, 1.5mm = 27px -->
+  <!-- Left thick wall -->
+  <rect x="650" y="232" width="128" height="63" fill="#21353e" stroke="#628593" stroke-width="2"/>
+  <!-- Left 1.5mm snap lip (32px wide) -->
+  <rect x="778" y="232" width="38" height="27" fill="#294847" stroke="#4dd8c2" stroke-width="2"/>
+  <!-- Right 1.5mm snap lip -->
+  <rect x="974" y="232" width="38" height="27" fill="#294847" stroke="#4dd8c2" stroke-width="2"/>
+  <!-- Right thick wall -->
+  <rect x="1012" y="232" width="128" height="63" fill="#21353e" stroke="#628593" stroke-width="2"/>
+
+  <!-- Simplified MX switch body sitting in cutout (816..974 = 158px) -->
+  <rect x="816" y="176" width="158" height="56" rx="4" fill="#1c272e" stroke="#9ab4be" stroke-width="1.8"/>
+  <!-- Top flange sitting on top surface -->
+  <rect x="802" y="220" width="186" height="12" rx="2" fill="#2b3d47" stroke="#9ab4be" stroke-width="1.5"/>
+  <!-- Snap clips hooking UNDER the 1.5mm lip -->
+  <path d="M 816 232 L 816 266 L 800 266 L 800 259 L 810 259 L 810 232 Z" fill="#c084fc"/>
+  <path d="M 974 232 L 974 266 L 990 266 L 990 259 L 980 259 L 980 232 Z" fill="#c084fc"/>
+  <!-- Switch bottom housing & pins -->
+  <rect x="822" y="232" width="146" height="58" rx="4" fill="#151f25" stroke="#68808a" stroke-width="1.5"/>
+  <rect x="862" y="290" width="6" height="26" fill="#d3dee3"/>
+  <rect x="922" y="290" width="6" height="26" fill="#d3dee3"/>
+  <text x="895" y="208" font-size="11.5" font-weight="700" fill="#dbe9ec" text-anchor="middle">Cherry MX Switch</text>
+  <text x="895" y="266" font-size="10.5" fill="#89a5ae" text-anchor="middle">Bottom housing</text>
+  <text x="895" y="330" font-size="10" fill="#7c98a1" text-anchor="middle">Solder / wire pins</text>
+
+  <!-- 1.50 mm dimension on left snap lip -->
+  <line x1="744" y1="232" x2="778" y2="232" class="ext"/>
+  <line x1="744" y1="259" x2="778" y2="259" class="ext"/>
+  <line x1="752" y1="235" x2="752" y2="256" class="dim" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="740" y="250" class="dim-text" text-anchor="end">1.50 mm</text>
+  <text x="740" y="218" fill="#4dd8c2" font-size="10.5" font-weight="700" text-anchor="end">Snap-in lip</text>
+
+  <!-- Thick wall dimension (right side) -->
+  <line x1="1142" y1="232" x2="1178" y2="232" class="ext"/>
+  <line x1="1142" y1="295" x2="1178" y2="295" class="ext"/>
+  <line x1="1168" y1="236" x2="1168" y2="291" class="dim" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="1178" y="260" class="dim-text" font-size="11.5">3.0–4.0</text>
+  <text x="1178" y="275" class="dim-sub">wall ok</text>
+
+  <!-- Counterbore note -->
+  <rect x="614" y="352" width="596" height="50" rx="8" fill="#16252b" stroke="#2f4d57"/>
+  <text x="632" y="373" fill="#7ceee0" font-size="11.5" font-weight="700">KEY SOLIDWORKS TIP FOR THICK 3D-PRINTED SHELLS:</text>
+  <text x="632" y="391" fill="#a8c0c7" font-size="10.8">Wall &gt; 1.5 mm? Counterbore the <tspan fill="#eef7f5" font-weight="700">underside</tspan> to leave a <tspan fill="#7ceee0" font-weight="700">1.50 mm</tspan> lip so the MX clips lock.</text>
+
+  <!-- ================= PANEL 3: 5-SWITCH ROW LAYOUT (BOTTOM) ================= -->
+  <rect x="48" y="440" width="1184" height="236" rx="12" fill="#101a1f" stroke="#243a42" stroke-width="1.5"/>
+  <text x="70" y="468" font-size="12.5" font-weight="700" fill="#c084fc" letter-spacing="1.1">C. 5-SWITCH ROW LAYOUT (1u STANDARD PITCH — 19.05 mm CENTER-TO-CENTER)</text>
+
+  <!-- Outer recessed pocket outline: 96mm scaled 8px/mm = 768px, centered at x=640 (256..1024) -->
+  <!-- Wait: 19.05 * 8 = 152.4px pitch. 4*152.4 = 609.6px span. Centers: 335.2, 487.6, 640, 792.4, 944.8 -->
+  <!-- 14mm * 8 = 112px cutout square -->
+  <rect x="248" y="502" width="784" height="148" rx="10" fill="none" stroke="#475d66" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <g id="row"></g>
+
+  <!-- Center-to-center 19.05 dim between SW1 & SW2 -->
+  <line x1="335.2" y1="504" x2="335.2" y2="480" class="ext"/>
+  <line x1="487.6" y1="504" x2="487.6" y2="480" class="ext"/>
+  <line x1="339" y1="489" x2="483" y2="489" class="dim" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <rect x="378" y="479" width="66" height="19" rx="4" fill="#101a1f"/>
+  <text x="411" y="493" class="dim-text" font-size="12" text-anchor="middle">19.05</text>
+
+  <!-- Total SW1->SW5 center span 76.20 -->
+  <line x1="335.2" y1="636" x2="335.2" y2="660" class="ext"/>
+  <line x1="944.8" y1="636" x2="944.8" y2="660" class="ext"/>
+  <line x1="339" y1="658" x2="941" y2="658" stroke="#c084fc" stroke-width="1.5" marker-start="url(#arrowP)" marker-end="url(#arrowP)"/>
+  <rect x="572" y="647" width="136" height="20" rx="4" fill="#101a1f"/>
+  <text x="640" y="661" fill="#d8b4fe" font-size="12.5" font-weight="700" font-family="Consolas, monospace" text-anchor="middle">76.20 mm (4×19.05)</text>
+
+  <!-- Right-side outer pocket clearance label -->
+  <text x="1044" y="566" fill="#7ceee0" font-size="11.5" font-weight="700">Bezel / pocket min:</text>
+  <text x="1044" y="584" class="dim-text" font-size="12">~96.0 × 20.0 mm</text>
+  <text x="1044" y="602" class="dim-sub">Clears 5× 1u keycaps</text>
+  <text x="1044" y="618" class="dim-sub">(~94.5 mm outer span)</text>
+
+  <text x="234" y="571" fill="#89a8b1" font-size="11" text-anchor="end">Recessed</text>
+  <text x="234" y="586" fill="#89a8b1" font-size="11" text-anchor="end">pocket</text>
+  <text x="234" y="601" fill="#6f8b92" font-size="10" text-anchor="end">(optional)</text>
+
+  <!-- Bottom note -->
+  <text x="48" y="701" font-size="11.5" fill="#7d9aa3">Note: Confirm plate-mount vs. PCB-mount switch pins — snip the 2 thin outer alignment pins on 5-pin switches if not adding PCB pin holes.</text>
+  <text x="1232" y="701" font-size="11.5" fill="#6a858d" text-anchor="end">HealthBridge • Mechanical Ref v1</text>
+</svg>
+
+<script>
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs = {}, text = null) {
+  const node = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text !== null) node.textContent = text;
+  return node;
+}
+
+const row = document.getElementById("row");
+const centers = [335.2, 487.6, 640.0, 792.4, 944.8];
+const colors = ["#3ddc84", "#c084fc", "#60a5fa", "#fbbf24", "#fb7185"];
+const cy = 576;
+
+centers.forEach((cx, i) => {
+  // 1u keycap ghost (18.2 * 8 = 145.6px)
+  row.appendChild(el("rect", {
+    x: cx - 72.8, y: cy - 72.8 + 0, width: 145.6, height: 145.6, rx: 9,
+    fill: "rgba(255,255,255,0.02)", stroke: "#314852", "stroke-width": 1
+  }));
+  // 14x14 cutout (112x112)
+  row.appendChild(el("rect", {
+    x: cx - 56, y: cy - 56, width: 112, height: 112, rx: 3,
+    fill: "#091014", stroke: colors[i], "stroke-width": 2.4
+  }));
+  // Crosshairs
+  row.appendChild(el("line", {
+    x1: cx - 64, y1: cy, x2: cx + 64, y2: cy,
+    stroke: "#29424b", "stroke-width": 1, "stroke-dasharray": "5 3"
+  }));
+  row.appendChild(el("line", {
+    x1: cx, y1: cy - 68, x2: cx, y2: cy + 68,
+    stroke: "#29424b", "stroke-width": 1, "stroke-dasharray": "5 3"
+  }));
+  // Labels
+  row.appendChild(el("text", {
+    x: cx, y: cy - 6, "font-size": 14, "font-weight": 700, fill: "#eef7f5", "text-anchor": "middle"
+  }, `SW${i + 1}`));
+  row.appendChild(el("text", {
+    x: cx, y: cy + 14, "font-size": 11, fill: "#8aa5ad", "font-family": "Consolas, monospace", "text-anchor": "middle"
+  }, "14×14"));
+});
+</script>
+</body>
+</html>

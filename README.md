@@ -86,6 +86,17 @@ Parts list for building the all-in-one **Raspberry Pi 3 + JRP7002 7" display** d
 | **SW4** | `GPIO23` | **16** | `GND` (**Pin 14**) |
 | **SW5** | `GPIO24` | **18** | `GND` (**Pin 14**) |
 
+![5x Cherry MX Switch Wiring Diagram to Raspberry Pi 3](docs/images/switch-wiring-diagram.png)
+
+### SolidWorks Reference Specs & Cutout Drawing
+- **JRP7002 (`MPI7002`) mounting holes:** `156.90 mm (H) × 114.96 mm (V)` center-to-center, **`4× Ø3.00 mm`** (`M3` or `M2.5` if plating runs tight)
+- **Raspberry Pi 3 mounting holes:** `M2.5` (`Ø2.75 mm`)
+- **Cherry MX keycap fit:** adjust `X-Y hole compensation` (`-0.05 mm` to `-0.10 mm`) in Bambu Studio if stems feel loose
+
+![Cherry MX Switch Plate Cutout Specification](docs/images/mx-plate-cutout-drawing.png)
+
+Editable SVG/HTML sources for the diagrams and alternate purple/green dashboard theme are saved in [`docs/source/`](docs/source/).
+
 ---
 
 ## Features
