@@ -2,6 +2,7 @@ package com.example.healthbridge.data.health
 
 import android.content.Context
 import android.os.Build
+import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
@@ -36,7 +37,6 @@ import com.example.healthbridge.data.model.WeightEntry
 import com.example.healthbridge.data.preferences.SyncSettings
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToLong
 import kotlin.reflect.KClass
@@ -160,44 +160,43 @@ class HealthConnectRepository(private val context: Context) {
         val hc = client ?: error("Health Connect is not available on this device.")
         val granted = hc.permissionController.getGrantedPermissions()
 
-        val todayDate = LocalDate.now(zoneId)
+        val todayDate = now.atZone(zoneId).toLocalDate()
         val startOfToday = todayDate.atStartOfDay(zoneId).toInstant()
         val startOfMonth = todayDate.withDayOfMonth(1).atStartOfDay(zoneId).toInstant()
         val startOfYear = todayDate.withDayOfYear(1).atStartOfDay(zoneId).toInstant()
         val windowStart = now.minus(Duration.ofDays(lookbackDays.coerceIn(1, 30).toLong()))
-        val range = TimeRangeFilter.between(windowStart, now)
-        val todayRange = TimeRangeFilter.between(startOfToday, now)
-        val monthRange = TimeRangeFilter.between(startOfMonth, now)
-        val yearRange = TimeRangeFilter.between(startOfYear, now)
+        val todayRange = safeTimeRange(startOfToday, now)
+        val monthRange = safeTimeRange(startOfMonth, now)
+        val yearRange = safeTimeRange(startOfYear, now)
 
         val steps = if (MetricCategory.STEPS_AND_DISTANCE in enabledMetrics && READ_STEPS in granted) {
-            readAllRecords(hc, StepsRecord::class, range).map { record ->
+            readAllRecords(hc, StepsRecord::class, windowStart, now).map { record ->
                 StepsEntry(
                     startTime = record.startTime.toString(),
                     endTime = record.endTime.toString(),
                     count = record.count,
                     source = record.metadata.dataOrigin.packageName
                 )
-            }
+            }.sortedBy { it.startTime }
         } else {
             emptyList()
         }
 
         val distance = if (MetricCategory.STEPS_AND_DISTANCE in enabledMetrics && READ_DISTANCE in granted) {
-            readAllRecords(hc, DistanceRecord::class, range).map { record ->
+            readAllRecords(hc, DistanceRecord::class, windowStart, now).map { record ->
                 DistanceEntry(
                     startTime = record.startTime.toString(),
                     endTime = record.endTime.toString(),
                     meters = record.distance.inMeters.roundTo(2),
                     source = record.metadata.dataOrigin.packageName
                 )
-            }
+            }.sortedBy { it.startTime }
         } else {
             emptyList()
         }
 
         val heartRate = if (MetricCategory.HEART_RATE in enabledMetrics && READ_HEART_RATE in granted) {
-            readAllRecords(hc, HeartRateRecord::class, range).flatMap { record ->
+            readAllRecords(hc, HeartRateRecord::class, windowStart, now).flatMap { record ->
                 val source = record.metadata.dataOrigin.packageName
                 record.samples.map { sample ->
                     HeartRateEntry(
@@ -212,7 +211,7 @@ class HealthConnectRepository(private val context: Context) {
         }
 
         val restingHeartRate = if (MetricCategory.HEART_RATE in enabledMetrics && READ_RESTING_HEART_RATE in granted) {
-            readAllRecords(hc, RestingHeartRateRecord::class, range).map { record ->
+            readAllRecords(hc, RestingHeartRateRecord::class, windowStart, now).map { record ->
                 HeartRateEntry(
                     time = record.time.toString(),
                     bpm = record.beatsPerMinute,
@@ -224,7 +223,7 @@ class HealthConnectRepository(private val context: Context) {
         }
 
         val oxygenSaturation = if (MetricCategory.HEART_RATE in enabledMetrics && READ_OXYGEN_SATURATION in granted) {
-            readAllRecords(hc, OxygenSaturationRecord::class, range).map { record ->
+            readAllRecords(hc, OxygenSaturationRecord::class, windowStart, now).map { record ->
                 OxygenSaturationEntry(
                     time = record.time.toString(),
                     percent = record.percentage.value.roundTo(2),
@@ -236,7 +235,7 @@ class HealthConnectRepository(private val context: Context) {
         }
 
         val sleep = if (MetricCategory.SLEEP in enabledMetrics && READ_SLEEP in granted) {
-            readAllRecords(hc, SleepSessionRecord::class, range).map { record ->
+            readAllRecords(hc, SleepSessionRecord::class, windowStart, now).map { record ->
                 SleepSessionEntry(
                     startTime = record.startTime.toString(),
                     endTime = record.endTime.toString(),
@@ -257,7 +256,7 @@ class HealthConnectRepository(private val context: Context) {
         }
 
         val exercises = if (MetricCategory.EXERCISES in enabledMetrics && READ_EXERCISE in granted) {
-            readAllRecords(hc, ExerciseSessionRecord::class, range).map { record ->
+            readAllRecords(hc, ExerciseSessionRecord::class, windowStart, now).map { record ->
                 ExerciseSessionEntry(
                     startTime = record.startTime.toString(),
                     endTime = record.endTime.toString(),
@@ -272,33 +271,33 @@ class HealthConnectRepository(private val context: Context) {
         }
 
         val activeCalories = if (MetricCategory.CALORIES in enabledMetrics && READ_ACTIVE_CALORIES in granted) {
-            readAllRecords(hc, ActiveCaloriesBurnedRecord::class, range).map { record ->
+            readAllRecords(hc, ActiveCaloriesBurnedRecord::class, windowStart, now).map { record ->
                 CaloriesEntry(
                     startTime = record.startTime.toString(),
                     endTime = record.endTime.toString(),
                     kcal = record.energy.inKilocalories.roundTo(2),
                     source = record.metadata.dataOrigin.packageName
                 )
-            }
+            }.sortedBy { it.startTime }
         } else {
             emptyList()
         }
 
         val totalCalories = if (MetricCategory.CALORIES in enabledMetrics && READ_TOTAL_CALORIES in granted) {
-            readAllRecords(hc, TotalCaloriesBurnedRecord::class, range).map { record ->
+            readAllRecords(hc, TotalCaloriesBurnedRecord::class, windowStart, now).map { record ->
                 CaloriesEntry(
                     startTime = record.startTime.toString(),
                     endTime = record.endTime.toString(),
                     kcal = record.energy.inKilocalories.roundTo(2),
                     source = record.metadata.dataOrigin.packageName
                 )
-            }
+            }.sortedBy { it.startTime }
         } else {
             emptyList()
         }
 
         val weight = if (MetricCategory.BODY_COMPOSITION in enabledMetrics && READ_WEIGHT in granted) {
-            readAllRecords(hc, WeightRecord::class, range).map { record ->
+            readAllRecords(hc, WeightRecord::class, windowStart, now).map { record ->
                 WeightEntry(
                     time = record.time.toString(),
                     kg = record.weight.inKilograms.roundTo(2),
@@ -310,7 +309,7 @@ class HealthConnectRepository(private val context: Context) {
         }
 
         val bodyFat = if (MetricCategory.BODY_COMPOSITION in enabledMetrics && READ_BODY_FAT in granted) {
-            readAllRecords(hc, BodyFatRecord::class, range).map { record ->
+            readAllRecords(hc, BodyFatRecord::class, windowStart, now).map { record ->
                 BodyFatEntry(
                     time = record.time.toString(),
                     percent = record.percentage.value.roundTo(2),
@@ -329,8 +328,10 @@ class HealthConnectRepository(private val context: Context) {
                         metrics = setOf(StepsRecord.COUNT_TOTAL),
                         timeRangeFilter = todayRange
                     )
-                )[StepsRecord.COUNT_TOTAL]
-            }.getOrNull() ?: steps.sumOf { it.count }
+                )[StepsRecord.COUNT_TOTAL] ?: 0L
+            }.getOrNull() ?: steps
+                .filter { Instant.parse(it.endTime).isAfter(startOfToday) }
+                .sumOf { it.count }
         } else null
 
         val todayDistance = if (MetricCategory.STEPS_AND_DISTANCE in enabledMetrics && READ_DISTANCE in granted) {
@@ -340,8 +341,11 @@ class HealthConnectRepository(private val context: Context) {
                         metrics = setOf(DistanceRecord.DISTANCE_TOTAL),
                         timeRangeFilter = todayRange
                     )
-                )[DistanceRecord.DISTANCE_TOTAL]?.inMeters?.roundTo(2)
-            }.getOrNull() ?: distance.sumOf { it.meters }.roundTo(2)
+                )[DistanceRecord.DISTANCE_TOTAL]?.inMeters?.roundTo(2) ?: 0.0
+            }.getOrNull() ?: distance
+                .filter { Instant.parse(it.endTime).isAfter(startOfToday) }
+                .sumOf { it.meters }
+                .roundTo(2)
         } else null
 
         val todayActiveCalories = if (MetricCategory.CALORIES in enabledMetrics && READ_ACTIVE_CALORIES in granted) {
@@ -351,8 +355,11 @@ class HealthConnectRepository(private val context: Context) {
                         metrics = setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL),
                         timeRangeFilter = todayRange
                     )
-                )[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories?.roundTo(1)
-            }.getOrNull() ?: activeCalories.sumOf { it.kcal }.roundTo(1)
+                )[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories?.roundTo(1) ?: 0.0
+            }.getOrNull() ?: activeCalories
+                .filter { Instant.parse(it.endTime).isAfter(startOfToday) }
+                .sumOf { it.kcal }
+                .roundTo(1)
         } else null
 
         val todayTotalCalories = if (MetricCategory.CALORIES in enabledMetrics && READ_TOTAL_CALORIES in granted) {
@@ -362,8 +369,11 @@ class HealthConnectRepository(private val context: Context) {
                         metrics = setOf(TotalCaloriesBurnedRecord.ENERGY_TOTAL),
                         timeRangeFilter = todayRange
                     )
-                )[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories?.roundTo(1)
-            }.getOrNull() ?: totalCalories.sumOf { it.kcal }.roundTo(1)
+                )[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories?.roundTo(1) ?: 0.0
+            }.getOrNull() ?: totalCalories
+                .filter { Instant.parse(it.endTime).isAfter(startOfToday) }
+                .sumOf { it.kcal }
+                .roundTo(1)
         } else null
 
         val yearToDateSteps = if (MetricCategory.STEPS_AND_DISTANCE in enabledMetrics && READ_STEPS in granted) {
@@ -373,7 +383,7 @@ class HealthConnectRepository(private val context: Context) {
                         metrics = setOf(StepsRecord.COUNT_TOTAL),
                         timeRangeFilter = yearRange
                     )
-                )[StepsRecord.COUNT_TOTAL]
+                )[StepsRecord.COUNT_TOTAL] ?: 0L
             }.getOrNull() ?: todaySteps
         } else null
 
@@ -384,7 +394,7 @@ class HealthConnectRepository(private val context: Context) {
                         metrics = setOf(StepsRecord.COUNT_TOTAL),
                         timeRangeFilter = monthRange
                     )
-                )[StepsRecord.COUNT_TOTAL]
+                )[StepsRecord.COUNT_TOTAL] ?: 0L
             }.getOrNull() ?: todaySteps
         } else null
 
@@ -439,27 +449,116 @@ class HealthConnectRepository(private val context: Context) {
     private suspend fun <T : Record> readAllRecords(
         hc: HealthConnectClient,
         recordType: KClass<T>,
-        timeRangeFilter: TimeRangeFilter
+        start: Instant,
+        end: Instant
     ): List<T> {
-        val collected = mutableListOf<T>()
-        var pageToken: String? = null
-        do {
-            val response = hc.readRecords(
-                ReadRecordsRequest(
-                    recordType = recordType,
-                    timeRangeFilter = timeRangeFilter,
-                    pageSize = 1000,
-                    pageToken = pageToken
+        var skippedSlices = 0
+        val records = readTimeRangeWithRecovery(
+            start = start,
+            end = end,
+            idSelector = { it.metadata.id },
+            onSkip = { sliceStart, sliceEnd, error ->
+                skippedSlices++
+                runCatching {
+                    Log.w(
+                        TAG,
+                        "Skipping malformed ${recordType.simpleName} slice [$sliceStart, $sliceEnd): ${error.message}"
+                    )
+                }
+            }
+        ) { sliceStart, sliceEnd ->
+            val filter = safeTimeRange(sliceStart, sliceEnd)
+            val collected = mutableListOf<T>()
+            var pageToken: String? = null
+            do {
+                val response = hc.readRecords(
+                    ReadRecordsRequest(
+                        recordType = recordType,
+                        timeRangeFilter = filter,
+                        pageSize = 1000,
+                        pageToken = pageToken
+                    )
                 )
-            )
-            collected.addAll(response.records)
-            pageToken = response.pageToken
-        } while (pageToken != null)
-        return collected
+                collected.addAll(response.records)
+                pageToken = response.pageToken
+            } while (pageToken != null)
+            collected
+        }
+        if (skippedSlices > 0) {
+            runCatching {
+                Log.w(
+                    TAG,
+                    "Recovered ${records.size} ${recordType.simpleName} records after isolating $skippedSlices malformed slice(s)."
+                )
+            }
+        }
+        return records
     }
 
     companion object {
+        private const val TAG = "HealthConnectRepo"
+        internal const val MIN_RECOVERY_WINDOW_MS = 1_000L
+        internal const val MAX_RECOVERY_SPLITS = 64
         const val PROVIDER_PACKAGE_NAME = "com.google.android.apps.healthdata"
+
+        internal fun safeTimeRange(start: Instant, end: Instant): TimeRangeFilter {
+            val safeEnd = if (end.isAfter(start)) end else start.plusMillis(1)
+            return TimeRangeFilter.between(start, safeEnd)
+        }
+
+        /**
+         * Reads records across [start, end) and recovers valid records via breadth-first binary
+         * range splitting whenever Health Connect's SDK throws [IllegalArgumentException] on a
+         * malformed stored record (such as Samsung Health writing startTime == endTime).
+         */
+        internal suspend fun <T> readTimeRangeWithRecovery(
+            start: Instant,
+            end: Instant,
+            idSelector: (T) -> String,
+            minWindowMs: Long = MIN_RECOVERY_WINDOW_MS,
+            maxSplits: Int = MAX_RECOVERY_SPLITS,
+            onSkip: (Instant, Instant, IllegalArgumentException) -> Unit = { _, _, _ -> },
+            readSlice: suspend (Instant, Instant) -> List<T>
+        ): List<T> {
+            val safeEnd = if (end.isAfter(start)) end else start.plusMillis(1)
+            val collectedById = LinkedHashMap<String, T>()
+            val fallbackItems = LinkedHashSet<T>()
+            val queue = ArrayDeque<Pair<Instant, Instant>>()
+            queue.addLast(start to safeEnd)
+            var remainingSplits = maxSplits
+
+            while (queue.isNotEmpty()) {
+                val (sliceStart, sliceEnd) = queue.removeFirst()
+                if (!sliceStart.isBefore(sliceEnd)) continue
+                try {
+                    for (item in readSlice(sliceStart, sliceEnd)) {
+                        val id = idSelector(item)
+                        if (id.isNotBlank()) {
+                            collectedById[id] = item
+                        } else {
+                            fallbackItems.add(item)
+                        }
+                    }
+                } catch (e: SecurityException) {
+                    throw e
+                } catch (e: IllegalArgumentException) {
+                    val spanMs = Duration.between(sliceStart, sliceEnd).toMillis()
+                    val mid = sliceStart.plusMillis(spanMs / 2)
+                    if (spanMs <= minWindowMs || remainingSplits <= 0 || !sliceStart.isBefore(mid) || !mid.isBefore(sliceEnd)) {
+                        onSkip(sliceStart, sliceEnd, e)
+                    } else {
+                        remainingSplits--
+                        queue.addLast(sliceStart to mid)
+                        queue.addLast(mid to sliceEnd)
+                    }
+                }
+            }
+
+            return buildList(collectedById.size + fallbackItems.size) {
+                addAll(collectedById.values)
+                addAll(fallbackItems)
+            }
+        }
 
         val READ_STEPS = HealthPermission.getReadPermission(StepsRecord::class)
         val READ_DISTANCE = HealthPermission.getReadPermission(DistanceRecord::class)
