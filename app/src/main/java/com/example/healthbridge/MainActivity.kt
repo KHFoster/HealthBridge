@@ -20,8 +20,15 @@ import com.example.healthbridge.ui.HealthBridgeScreen
 import com.example.healthbridge.ui.HealthBridgeViewModel
 import com.example.healthbridge.ui.theme.HealthBridgeTheme
 
+/**
+ * Single-activity host for the HealthBridge Jetpack Compose UI.
+ *
+ * Bridges platform Activity Result launchers (Health Connect permissions and Android 17+
+ * Local Network Access) with [HealthBridgeViewModel].
+ */
 class MainActivity : ComponentActivity() {
 
+    /** Android 17 (API 37)+ enforces runtime Local Network Protection before LAN HTTP calls succeed. */
     private val requiresLocalNetworkPermission: Boolean
         get() = Build.VERSION.SDK_INT >= 37
 
@@ -34,12 +41,14 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    /** Launches the system Health Connect permission sheet and refreshes UI state afterward. */
     private val requestHealthPermissionsLauncher = registerForActivityResult(
         PermissionController.createRequestPermissionResultContract()
     ) {
         viewModel.refreshState(isLocalNetworkPermissionGranted())
     }
 
+    /** Requests Android 17's `ACCESS_LOCAL_NETWORK` permission so LAN calls to the Pi are allowed. */
     private val requestLocalNetworkLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -75,11 +84,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Re-checks Health Connect and LAN permissions whenever the user returns from system settings. */
     override fun onResume() {
         super.onResume()
         viewModel.refreshState(isLocalNetworkPermissionGranted())
     }
 
+    /** Requests all enabled Health Connect category, background, and history read permissions. */
     private fun launchHealthPermissions() {
         val permissions = viewModel.requestablePermissions(includeBackground = true)
         if (permissions.isNotEmpty()) {
@@ -87,11 +98,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Opens Android's built-in Health Connect settings screen so the user can manage sources. */
     private fun openHealthConnectSettings() {
         val intent = Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
         runCatching { startActivity(intent) }
     }
 
+    /** Deep-links to the Health Connect listing in Google Play (with web browser fallback). */
     private fun openHealthConnectPlayStore() {
         val pkg = HealthConnectRepository.PROVIDER_PACKAGE_NAME
         val marketIntent = Intent(Intent.ACTION_VIEW).apply {
@@ -106,6 +119,7 @@ class MainActivity : ComponentActivity() {
             .onFailure { runCatching { startActivity(fallbackIntent) } }
     }
 
+    /** Returns true on Android <= 16 or when `ACCESS_LOCAL_NETWORK` has been granted on Android 17+. */
     private fun isLocalNetworkPermissionGranted(): Boolean {
         if (!requiresLocalNetworkPermission) return true
         return ContextCompat.checkSelfPermission(
@@ -114,6 +128,7 @@ class MainActivity : ComponentActivity() {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
+    /** Prompts the user for `ACCESS_LOCAL_NETWORK` when running on Android 17+. */
     private fun requestLocalNetworkAccess() {
         if (requiresLocalNetworkPermission) {
             requestLocalNetworkLauncher.launch(ACCESS_LOCAL_NETWORK_PERMISSION)

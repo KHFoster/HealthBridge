@@ -1,5 +1,10 @@
+# Systemd unit for running HealthBridge continuously on Raspberry Pi 3 boot.
+# Install to /etc/systemd/system/healthbridge.service, then run:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now healthbridge
+
 [Unit]
 Description=HealthBridge Samsung Health Receiver & Dashboard
+# Wait until networking is up so binding and mDNS/LAN traffic succeed cleanly.
 After=network-online.target
 Wants=network-online.target
 
@@ -8,6 +13,7 @@ Type=simple
 User=pi
 WorkingDirectory=/home/pi/healthbridge
 ExecStart=/usr/bin/python3 /home/pi/healthbridge/server.py
+# Automatically restart if the server exits unexpectedly.
 Restart=always
 RestartSec=5
 Environment=HEALTHBRIDGE_HOST=0.0.0.0

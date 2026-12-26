@@ -15,19 +15,32 @@ import com.example.healthbridge.data.model.SyncResultSnapshot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+/** Process-wide Preferences DataStore backing HealthBridge configuration and last-sync state. */
 private val Context.syncDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "health_bridge_prefs"
 )
 
+/**
+ * Immutable snapshot of all user-configurable bridge settings and the latest sync outcome.
+ */
 data class SyncSettings(
+    /** Target Raspberry Pi ingestion endpoint (e.g., `http://192.168.1.127:8000/api/health`). */
     val serverUrl: String = DEFAULT_SERVER_URL,
+    /** Optional Bearer token sent in the `Authorization` header when configured on the Pi. */
     val apiToken: String = "",
+    /** Enables periodic background sync via WorkManager. */
     val autoSyncEnabled: Boolean = false,
+    /** Periodic sync cadence in minutes (minimum 15 minutes enforced by Android WorkManager). */
     val syncIntervalMinutes: Int = 60,
+    /** Number of days of raw time-series records included in each export payload. */
     val lookbackDays: Int = 1,
+    /** When true, periodic background sync only runs on unmetered Wi-Fi connections. */
     val requireUnmeteredWifi: Boolean = true,
+    /** Annual step target shown on the Raspberry Pi dashboard's Accumulated Steps progress bar. */
     val yearlyStepGoal: Long = DEFAULT_YEARLY_STEP_GOAL,
+    /** Subset of Health Connect metric categories the user opted in to sync. */
     val enabledMetrics: Set<MetricCategory> = MetricCategory.entries.toSet(),
+    /** Outcome of the most recent sync attempt, or `null` before the first sync. */
     val lastSync: SyncResultSnapshot? = null
 ) {
     companion object {
@@ -41,8 +54,12 @@ data class SyncSettings(
     }
 }
 
+/**
+ * Repository wrapping Jetpack Preferences DataStore for reading and updating [SyncSettings].
+ */
 class SyncPreferencesRepository(private val context: Context) {
 
+    /** Typed DataStore preference keys. */
     private object Keys {
         val SERVER_URL = stringPreferencesKey("server_url")
         val API_TOKEN = stringPreferencesKey("api_token")
@@ -59,7 +76,9 @@ class SyncPreferencesRepository(private val context: Context) {
         val LAST_SYNC_MESSAGE = stringPreferencesKey("last_sync_message")
     }
 
+    /** Reactive stream emitting the latest [SyncSettings] whenever any preference changes. */
     val settings: Flow<SyncSettings> = context.syncDataStore.data.map { prefs ->
+        // Default to all categories on first launch; ignore any unknown enum names from older builds.
         val rawMetrics = prefs[Keys.ENABLED_METRICS]
         val enabledMetrics = if (rawMetrics == null) {
             MetricCategory.entries.toSet()
@@ -95,6 +114,7 @@ class SyncPreferencesRepository(private val context: Context) {
         )
     }
 
+    /** Persists trimmed Raspberry Pi endpoint URL and optional Bearer token. */
     suspend fun saveServerConfig(serverUrl: String, apiToken: String) {
         context.syncDataStore.edit { prefs ->
             prefs[Keys.SERVER_URL] = serverUrl.trim()
@@ -102,30 +122,35 @@ class SyncPreferencesRepository(private val context: Context) {
         }
     }
 
+    /** Enables or disables periodic background syncing. */
     suspend fun setAutoSyncEnabled(enabled: Boolean) {
         context.syncDataStore.edit { prefs ->
             prefs[Keys.AUTO_SYNC_ENABLED] = enabled
         }
     }
 
+    /** Stores the background sync interval, clamped to WorkManager's 15-minute floor. */
     suspend fun setSyncIntervalMinutes(minutes: Int) {
         context.syncDataStore.edit { prefs ->
             prefs[Keys.SYNC_INTERVAL_MINUTES] = minutes.coerceAtLeast(15)
         }
     }
 
+    /** Stores the raw-record export lookback window, clamped between 1 and 30 days. */
     suspend fun setLookbackDays(days: Int) {
         context.syncDataStore.edit { prefs ->
             prefs[Keys.LOOKBACK_DAYS] = days.coerceIn(1, 30)
         }
     }
 
+    /** Configures whether background sync requires an unmetered Wi-Fi connection. */
     suspend fun setRequireUnmeteredWifi(required: Boolean) {
         context.syncDataStore.edit { prefs ->
             prefs[Keys.REQUIRE_UNMETERED] = required
         }
     }
 
+    /** Stores the yearly step goal, clamped to [SyncSettings.MIN_YEARLY_STEP_GOAL]..[SyncSettings.MAX_YEARLY_STEP_GOAL]. */
     suspend fun setYearlyStepGoal(goal: Long) {
         context.syncDataStore.edit { prefs ->
             prefs[Keys.YEARLY_STEP_GOAL] = goal.coerceIn(
@@ -135,6 +160,7 @@ class SyncPreferencesRepository(private val context: Context) {
         }
     }
 
+    /** Toggles an individual [MetricCategory] on or off for future sync runs. */
     suspend fun setMetricEnabled(category: MetricCategory, enabled: Boolean) {
         context.syncDataStore.edit { prefs ->
             val current = prefs[Keys.ENABLED_METRICS]
@@ -149,6 +175,7 @@ class SyncPreferencesRepository(private val context: Context) {
         }
     }
 
+    /** Saves the outcome of the latest manual or background sync attempt for UI display. */
     suspend fun recordSyncResult(result: SyncResultSnapshot) {
         context.syncDataStore.edit { prefs ->
             prefs[Keys.LAST_SYNC_TIME] = result.timestampEpochMs

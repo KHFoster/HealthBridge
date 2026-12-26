@@ -1,11 +1,18 @@
 <!DOCTYPE html>
+<!--
+  HealthBridge Kiosk Dashboard (offline single-file HTML/CSS/SVG/JS)
+  Formatted specifically for a 7-inch JRP7002 non-touch HDMI display (1024 x 600)
+  running Chromium kiosk mode on a Raspberry Pi 3 with zero vertical scrolling.
+-->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=1024, initial-scale=1.0" />
   <title>HealthBridge Dashboard</title>
+  <!-- Inline SVG heart favicon so the dashboard has zero external network dependencies -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23132020'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='%234dd8c2'%3E%E2%99%A5%3C/text%3E%3C/svg%3E" />
   <style>
+    /* Theme tokens: dark slate background with teal health accent and semantic chart colors */
     :root {
       --bg: #0a1212;
       --surface: #121f1f;
@@ -139,7 +146,7 @@
     .dot.stale { background: var(--amber); }
     .dot.error { background: var(--danger); }
 
-    /* Main non-scroll dashboard layout: 3x2 KPIs, 2 charts, sleep + workouts */
+    /* Main non-scroll dashboard layout: 3x2 KPIs (184px), 2 SVG charts (flex), sleep + YTD steps (128px) */
     main.dashboard {
       display: grid;
       grid-template-rows: 184px minmax(0, 1fr) 128px;
@@ -550,7 +557,10 @@
   </div>
 
   <script>
+    // Poll the local Pi server every 30 seconds for newly synced Health Connect payloads.
     const REFRESH_MS = 30000;
+
+    // Color mapping for Health Connect sleep stage enum strings rendered in the stacked bar.
     const STAGE_COLORS = {
       DEEP: "#3b82f6",
       LIGHT: "#64b5f6",
@@ -565,6 +575,7 @@
     const $ = (id) => document.getElementById(id);
     $("endpointHint").textContent = `POST ${window.location.origin}/api/health`;
 
+    /** Update the live local clock and short date displayed in the top-right header. */
     function updateClock() {
       const now = new Date();
       $("clockTime").textContent = now.toLocaleTimeString([], {
@@ -575,10 +586,12 @@
       });
     }
 
+    /** Format a number with locale thousands separators, or "—" when missing. */
     function fmtNum(n) {
       return n == null ? "—" : Number(n).toLocaleString();
     }
 
+    /** Format a duration in minutes into a compact "Xh Ym" string. */
     function fmtDuration(mins) {
       if (mins == null) return "—";
       const h = Math.floor(mins / 60);
@@ -586,6 +599,7 @@
       return `${h}h ${m}m`;
     }
 
+    /** Format an ISO-8601 timestamp into a concise relative age (e.g., "4m ago"). */
     function fmtRelative(iso) {
       if (!iso) return "Never";
       const diffSec = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
@@ -595,6 +609,7 @@
       return new Date(iso).toLocaleDateString();
     }
 
+    /** Format an ISO-8601 timestamp into a short local month/day/time label. */
     function fmtDateTime(iso) {
       if (!iso) return "—";
       return new Date(iso).toLocaleString([], {
@@ -602,11 +617,16 @@
       });
     }
 
+    /** Update the header status pill dot color ("live" | "stale" | "error") and text. */
     function setStatus(state, text) {
       $("statusDot").className = "dot " + state;
       $("statusText").textContent = text;
     }
 
+    /**
+     * Render a lightweight inline SVG area + line chart (used for Heart Rate Trend).
+     * Automatically scales the Y-axis to the sample range and prints first/last timestamps.
+     */
     function drawLineChart(svgEl, points, color, unit) {
       while (svgEl.firstChild) svgEl.removeChild(svgEl.firstChild);
       const ns = "http://www.w3.org/2000/svg";
@@ -695,6 +715,7 @@
       }
     }
 
+    /** Render an inline SVG vertical bar chart (used for Steps by Hour). */
     function drawBarChart(svgEl, bars, color) {
       while (svgEl.firstChild) svgEl.removeChild(svgEl.firstChild);
       const ns = "http://www.w3.org/2000/svg";
@@ -787,6 +808,7 @@
       }
     }
 
+    /** Return a local calendar date key ("YYYY-MM-DD") for grouping hourly step buckets. */
     function localDayKey(date) {
       const y = date.getFullYear();
       const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -794,6 +816,7 @@
       return `${y}-${m}-${d}`;
     }
 
+    /** Convert a 0–23 hour index into a concise 12-hour axis label (e.g., "9 AM", "12 PM"). */
     function fmtHour(hour) {
       const h = hour % 24;
       if (h === 0) return "12 AM";
@@ -802,6 +825,12 @@
       return `${h - 12} PM`;
     }
 
+    /**
+     * Aggregate raw Health Connect `steps[]` intervals into per-hour bars for the latest day.
+     *
+     * Intervals crossing an hour boundary are split proportionally across hours, and overlapping
+     * sources (e.g., phone + Galaxy Watch) are deduplicated per hour by taking the max source total.
+     */
     function buildHourlyStepBars(stepEntries) {
       const buckets = {};
       (stepEntries || []).forEach((entry) => {
@@ -814,6 +843,7 @@
         const totalDur = Math.max(1, safeEndMs - startMs);
         const source = entry.source || "default";
 
+        // Walk hour-by-hour across the interval and distribute step counts proportionally.
         let cursor = startMs;
         while (cursor <= safeEndMs) {
           const curDate = new Date(cursor);
@@ -840,11 +870,13 @@
       const dayKeys = Object.keys(buckets).sort();
       if (dayKeys.length === 0) return { bars: [], dayLabel: "No data" };
 
+      // Prefer today's hourly buckets; otherwise display the most recent day present in the payload.
       const todayKey = localDayKey(new Date());
       const targetKey = buckets[todayKey] ? todayKey : dayKeys[dayKeys.length - 1];
       const dayBuckets = buckets[targetKey];
       const activeHours = Object.keys(dayBuckets).map(Number).sort((a, b) => a - b);
 
+      // Show at least a 6-hour span early in the day so the bar chart stays balanced visually.
       let minHour = activeHours[0];
       let maxHour = activeHours[activeHours.length - 1];
       if (maxHour - minHour < 5) {
@@ -867,6 +899,7 @@
       return { bars, dayLabel };
     }
 
+    /** Render the most recent sleep session's stacked stage bar and top-4 stage duration legend. */
     function renderSleepStages(sleepList) {
       const bar = $("sleepStageBar");
       const legend = $("sleepLegend");
@@ -913,8 +946,10 @@
       });
     }
 
+    // Fallback annual step goal if an older Android payload omits `summary.yearlyStepGoal`.
     const DEFAULT_YEARLY_STEP_GOAL = 4000000;
 
+    /** Format a yearly step target concisely (e.g., 4,000,000 -> "4M", 3,650,000 -> "3.65M"). */
     function fmtGoalShort(goal) {
       if (goal >= 1000000) {
         const m = (goal / 1000000).toFixed(2).replace(/\.?0+$/, "");
@@ -926,6 +961,7 @@
       return fmtNum(goal);
     }
 
+    /** Render the Accumulated Steps card: YTD total, progress bar toward annual goal, MTD, and daily avg. */
     function renderAccumulatedSteps(summary) {
       const year = new Date().getFullYear();
       const rawGoal = Number(summary.yearlyStepGoal);
@@ -960,6 +996,7 @@
       $("remainingGoalSteps").textContent = remaining === 0 ? "Reached!" : fmtNum(remaining);
     }
 
+    /** Fetch the latest stored HealthPayload from `/api/health/latest` and repaint every widget. */
     async function loadDashboard() {
       try {
         const latestRes = await fetch("/api/health/latest", { cache: "no-store" });
@@ -1017,6 +1054,7 @@
           ? `Body fat ${Number(s.latestBodyFatPercent).toFixed(1)}%`
           : "No body fat data";
 
+        // Downsample heart-rate points to <= ~60 vertices so SVG stays crisp and fast on Pi 3.
         const rawHr = payload.heartRate || [];
         const step = Math.max(1, Math.ceil(rawHr.length / 60));
         const hrPoints = rawHr
@@ -1047,6 +1085,7 @@
       if (e.key === "r" || e.key === "R") loadDashboard();
     });
 
+    // Kick off clock updates (every 15s) and dashboard polling (every 30s).
     updateClock();
     setInterval(updateClock, 15000);
     loadDashboard();

@@ -8,8 +8,14 @@ import org.junit.Test
 import java.time.Duration
 import java.time.Instant
 
+/**
+ * JVM unit tests for [HealthConnectRepository.safeTimeRange] and
+ * [HealthConnectRepository.readTimeRangeWithRecovery], verifying resilience against
+ * midnight boundaries and malformed Samsung Health records (`startTime == endTime`).
+ */
 class HealthConnectRecoveryTest {
 
+    /** In-memory stand-in for a Health Connect interval record supporting overlap queries. */
     private data class FakeRecord(
         val id: String,
         val start: Instant,
@@ -24,6 +30,7 @@ class HealthConnectRecoveryTest {
             }
     }
 
+    /** Ensures equal (exact midnight) or inverted instants always expand to a valid `[start, start+1ms)` filter. */
     @Test
     fun safeTimeRangeHandlesEqualAndInvertedInstants() {
         val midnight = Instant.parse("2026-12-26T05:00:00Z")
@@ -37,6 +44,7 @@ class HealthConnectRecoveryTest {
         assertEquals(midnight.plusMillis(1), invertedFilter.endTime)
     }
 
+    /** Verifies a single zero-duration malformed record is isolated while all valid and boundary-straddling records survive. */
     @Test
     fun recoversAllValidRecordsAroundZeroDurationMalformedRecord() = runBlocking {
         val end = Instant.parse("2026-12-26T05:07:00Z")
@@ -70,6 +78,7 @@ class HealthConnectRecoveryTest {
         assertEquals(3, recovered.size)
     }
 
+    /** Verifies breadth-first splitting rescues surrounding days before exhausting the split budget on a long bad session. */
     @Test
     fun breadthFirstRecoveryPreservesOtherDaysWhenMultiHourRecordIsMalformed() = runBlocking {
         val end = Instant.parse("2026-12-26T05:07:00Z")
@@ -100,6 +109,7 @@ class HealthConnectRecoveryTest {
         assertEquals(setOf("day-1", "day-2", "day-7"), recovered.map { it.id }.toSet())
     }
 
+    /** Ensures permission revocations propagate immediately instead of triggering range splitting. */
     @Test(expected = SecurityException::class)
     fun rethrowsSecurityExceptionImmediately(): Unit = runBlocking {
         val end = Instant.parse("2026-12-26T05:07:00Z")

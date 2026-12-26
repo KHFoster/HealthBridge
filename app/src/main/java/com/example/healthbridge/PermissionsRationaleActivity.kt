@@ -24,6 +24,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.healthbridge.ui.theme.HealthBridgeTheme
 
+/**
+ * Privacy rationale screen required by Health Connect.
+ *
+ * Launched via `androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE` on Android 13 and below,
+ * and via the `ViewPermissionUsageActivity` manifest alias from Health Connect's system settings
+ * on Android 14+.
+ */
 class PermissionsRationaleActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,6 +43,7 @@ class PermissionsRationaleActivity : ComponentActivity() {
     }
 }
 
+/** Displays a plain-language summary of local-only HealthBridge data usage and user controls. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RationaleScreen(onClose: () -> Unit) {

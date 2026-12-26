@@ -90,11 +90,16 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** Bottom navigation destinations for the HealthBridge companion app. */
 private enum class BridgeTab(val label: String, val icon: ImageVector) {
     BRIDGE("Bridge", Icons.Outlined.Sync),
     SETTINGS("Settings", Icons.Outlined.Settings)
 }
 
+/**
+ * Root scaffold hosting the top app bar, snackbar feedback, bottom navigation bar, and the
+ * two primary screens: **Bridge** (live status + metric preview) and **Settings**.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HealthBridgeScreen(
@@ -201,6 +206,10 @@ fun HealthBridgeScreen(
     }
 }
 
+/**
+ * Primary "Bridge" tab displaying sync status, actionable permission prompts (Health Connect
+ * and Android 17 Local Network), the configured Pi endpoint card, and today's metric snapshot.
+ */
 @Composable
 private fun DashboardContent(
     uiState: HealthBridgeUiState,
@@ -316,6 +325,7 @@ private fun DashboardContent(
     }
 }
 
+/** Prominent status card summarizing the last sync result and exposing the manual "Sync Now" CTA. */
 @Composable
 private fun SyncHeroCard(
     uiState: HealthBridgeUiState,
@@ -426,6 +436,7 @@ private fun SyncHeroCard(
     }
 }
 
+/** Reusable callout card prompting the user to resolve missing permissions or provider updates. */
 @Composable
 private fun ActionCard(
     icon: ImageVector,
@@ -466,6 +477,7 @@ private fun ActionCard(
     }
 }
 
+/** Displays the active Raspberry Pi endpoint URL, auth indicator, and quick "Test" / "Edit" actions. */
 @Composable
 private fun TargetServerCard(
     serverUrl: String,
@@ -554,6 +566,7 @@ private fun TargetServerCard(
     }
 }
 
+/** Two-column grid previewing today's aggregated Health Connect metrics before/after syncing. */
 @Composable
 private fun MetricGrid(
     summary: HealthSummary?,
@@ -662,6 +675,7 @@ private fun MetricGrid(
     }
 }
 
+/** Individual KPI tile inside [MetricGrid]; dims automatically when its category is disabled. */
 @Composable
 private fun MetricTile(
     modifier: Modifier = Modifier,
@@ -716,6 +730,10 @@ private fun MetricTile(
     }
 }
 
+/**
+ * "Settings" tab managing Raspberry Pi server URL/token, automatic WorkManager schedule,
+ * lookback window, yearly step goal, metric category toggles, and Health Connect permissions.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SettingsContent(
@@ -1121,6 +1139,7 @@ private fun SettingsContent(
     }
 }
 
+/** Formats a yearly step goal preset into a compact chip label (e.g., `3_650_000` -> `"3.65M"`). */
 private fun formatGoalChipLabel(goal: Long): String {
     val millions = goal / 1_000_000.0
     return if (goal % 1_000_000L == 0L) {
@@ -1130,6 +1149,7 @@ private fun formatGoalChipLabel(goal: Long): String {
     }
 }
 
+/** Formats an epoch millisecond timestamp into a short local date/time string (e.g., `"Dec 26, 12:05 PM"`). */
 private fun formatTimestamp(epochMs: Long): String {
     val formatter = DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.getDefault())
     return Instant.ofEpochMilli(epochMs)
@@ -1137,6 +1157,7 @@ private fun formatTimestamp(epochMs: Long): String {
         .format(formatter)
 }
 
+/** Design-time Compose Preview rendering the populated Bridge dashboard with sample data. */
 @Preview(showBackground = true)
 @Composable
 private fun HealthBridgeDashboardPreview() {

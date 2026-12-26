@@ -15,7 +15,10 @@ from server import HealthBridgeServer, HealthDatabase
 
 
 class HealthBridgeServerTest(unittest.TestCase):
+    """End-to-end HTTP and SQLite tests exercising an ephemeral local HealthBridgeServer."""
+
     def setUp(self) -> None:
+        """Start a fresh server bound to an OS-assigned localhost port with a temporary SQLite DB."""
         self._tmp = tempfile.TemporaryDirectory()
         self.db_path = Path(self._tmp.name) / "test.db"
         self.db = HealthDatabase(self.db_path, max_syncs=10)
@@ -30,12 +33,14 @@ class HealthBridgeServerTest(unittest.TestCase):
         self._thread.start()
 
     def tearDown(self) -> None:
+        """Shut down the test HTTP server, close SQLite, and delete the temp directory."""
         self.server.shutdown()
         self.server.server_close()
         self.db.close()
         self._tmp.cleanup()
 
     def _sample_payload(self, steps: int = 8420) -> dict:
+        """Build a realistic schema v1 HealthPayload dict matching Android's wire format."""
         return {
             "schemaVersion": 1,
             "deviceModel": "Samsung SM-S928U",
@@ -68,6 +73,7 @@ class HealthBridgeServerTest(unittest.TestCase):
         }
 
     def test_healthz_and_dashboard_serve_ok(self) -> None:
+        """Verify `/healthz` reports status metadata and `/` returns the dashboard HTML."""
         with urlopen(f"{self.base_url}/healthz") as resp:
             self.assertEqual(resp.status, 200)
             body = json.loads(resp.read().decode("utf-8"))
@@ -80,6 +86,7 @@ class HealthBridgeServerTest(unittest.TestCase):
             self.assertIn("HealthBridge", html)
 
     def test_post_requires_valid_bearer_token(self) -> None:
+        """Verify unauthenticated POSTs to `/api/health` are rejected with HTTP 401."""
         data = json.dumps(self._sample_payload()).encode("utf-8")
         req = Request(
             f"{self.base_url}/api/health",
@@ -92,6 +99,7 @@ class HealthBridgeServerTest(unittest.TestCase):
         self.assertEqual(ctx.exception.code, 401)
 
     def test_ingest_then_read_latest_and_history(self) -> None:
+        """Verify an authorized POST persists and round-trips through `/latest` and `/history`."""
         data = json.dumps(self._sample_payload(steps=9100)).encode("utf-8")
         req = Request(
             f"{self.base_url}/api/health",
@@ -122,6 +130,7 @@ class HealthBridgeServerTest(unittest.TestCase):
             self.assertEqual(history["history"][0]["steps"], 9100)
 
     def test_pruning_respects_max_syncs(self) -> None:
+        """Verify oldest sync rows are pruned once stored rows exceed `max_syncs`."""
         for i in range(15):
             self.db.store_payload(self._sample_payload(steps=i * 100))
         self.assertEqual(self.db.get_sync_count(), 10)

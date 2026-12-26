@@ -27,6 +27,7 @@ from urllib.parse import parse_qs, urlparse
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
+# Runtime configuration loaded from environment variables (see healthbridge.service).
 DEFAULT_HOST = os.environ.get("HEALTHBRIDGE_HOST", "0.0.0.0")
 DEFAULT_PORT = int(os.environ.get("HEALTHBRIDGE_PORT", "8000"))
 DEFAULT_DB_PATH = Path(os.environ.get("HEALTHBRIDGE_DB", str(BASE_DIR / "healthbridge.db")))
@@ -36,6 +37,7 @@ DEFAULT_MAX_SYNC_HISTORY = int(os.environ.get("HEALTHBRIDGE_MAX_SYNCS", "200"))
 
 
 def utc_now_iso() -> str:
+    """Return the current UTC timestamp formatted as an ISO-8601 string ending in 'Z'."""
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
@@ -43,15 +45,18 @@ class HealthDatabase:
     """Thread-safe SQLite store optimized for Raspberry Pi 3 SD card longevity."""
 
     def __init__(self, db_path: Path, max_syncs: int = DEFAULT_MAX_SYNC_HISTORY) -> None:
+        """Open (or create) the SQLite database and initialize the syncs table."""
         self.db_path = db_path
         self.max_syncs = max(10, max_syncs)
         self._lock = threading.Lock()
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        # check_same_thread=False is safe here because every query is serialized via self._lock.
         self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._init_schema()
 
     def _init_schema(self) -> None:
+        """Enable WAL mode for low SD-card write amplification and create the syncs table."""
         with self._lock:
             self._conn.execute("PRAGMA journal_mode=WAL;")
             self._conn.execute("PRAGMA synchronous=NORMAL;")
@@ -83,6 +88,7 @@ class HealthDatabase:
             self._conn.commit()
 
     def store_payload(self, payload: dict[str, Any]) -> int:
+        """Persist an incoming HealthPayload JSON dict and prune rows beyond max_syncs."""
         summary = payload.get("summary") or {}
         if not isinstance(summary, dict):
             summary = {}
@@ -138,6 +144,7 @@ class HealthDatabase:
             return row_id
 
     def get_latest(self) -> dict[str, Any] | None:
+        """Return the most recently ingested sync row with its full decoded JSON payload."""
         with self._lock:
             row = self._conn.execute(
                 "SELECT id, received_at, payload_json FROM syncs ORDER BY id DESC LIMIT 1"
@@ -151,6 +158,7 @@ class HealthDatabase:
         }
 
     def get_history(self, limit: int = 30) -> list[dict[str, Any]]:
+        """Return up to `limit` lightweight sync summaries in chronological (oldest-first) order."""
         safe_limit = max(1, min(limit, self.max_syncs))
         with self._lock:
             rows = self._conn.execute(
@@ -191,16 +199,20 @@ class HealthDatabase:
         ]
 
     def get_sync_count(self) -> int:
+        """Return the total number of stored sync snapshots currently in SQLite."""
         with self._lock:
             row = self._conn.execute("SELECT COUNT(*) AS cnt FROM syncs").fetchone()
         return int(row["cnt"]) if row else 0
 
     def close(self) -> None:
+        """Safely close the underlying SQLite connection during server shutdown."""
         with self._lock:
             self._conn.close()
 
 
 class HealthBridgeServer(ThreadingHTTPServer):
+    """Multi-threaded HTTP server holding shared SQLite store and optional Bearer auth config."""
+
     daemon_threads = True
     allow_reuse_address = True
 
@@ -218,14 +230,18 @@ class HealthBridgeServer(ThreadingHTTPServer):
 
 
 class HealthBridgeHandler(BaseHTTPRequestHandler):
+    """HTTP request router serving the static dashboard and JSON health ingestion/read APIs."""
+
     server: HealthBridgeServer
 
     def log_message(self, format: str, *args: Any) -> None:
+        """Write timestamped access logs to stdout so systemd/journalctl captures them cleanly."""
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         sys.stdout.write(f"[{timestamp}] {self.address_string()} - {format % args}\n")
         sys.stdout.flush()
 
     def _send_json(self, status: int, body: dict[str, Any]) -> None:
+        """Serialize `body` as UTF-8 JSON with `Cache-Control: no-store` for fresh dashboard polling."""
         data = json.dumps(body).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -235,6 +251,7 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def _send_file(self, path: Path, content_type: str) -> None:
+        """Serve a static dashboard asset from disk or respond with HTTP 404 if missing."""
         if not path.is_file():
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "File not found"})
             return
@@ -247,6 +264,7 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def _is_authorized(self) -> bool:
+        """Verify the Bearer token using constant-time comparison when HEALTHBRIDGE_TOKEN is set."""
         expected = self.server.api_token
         if not expected:
             return True
@@ -257,6 +275,7 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
         return hmac.compare_digest(provided, expected)
 
     def do_GET(self) -> None:
+        """Handle GET routes: `/`, `/healthz`, `/api/health`, `/api/health/latest`, `/api/health/history`."""
         parsed = urlparse(self.path)
         route = parsed.path.rstrip("/") or "/"
 
@@ -314,6 +333,7 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
         self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown path: {parsed.path}"})
 
     def do_POST(self) -> None:
+        """Ingest a JSON HealthPayload posted by the Android app to `/api/health`."""
         parsed = urlparse(self.path)
         route = parsed.path.rstrip("/")
 
@@ -340,6 +360,7 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Empty request body"})
             return
 
+        # Guard Raspberry Pi RAM against unexpectedly huge uploads.
         if content_length > self.server.max_body_bytes:
             self._send_json(
                 HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
@@ -370,6 +391,7 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    """Bootstrap SQLite, start the HTTP server, and wire graceful SIGINT/SIGTERM shutdown."""
     db = HealthDatabase(DEFAULT_DB_PATH)
     server = HealthBridgeServer(
         (DEFAULT_HOST, DEFAULT_PORT),
@@ -378,6 +400,7 @@ def main() -> None:
     )
 
     def _shutdown(_signum: int, _frame: Any) -> None:
+        # server.shutdown() must run off the signal-handling thread to avoid deadlocking serve_forever().
         sys.stdout.write("\nShutting down HealthBridge server...\n")
         threading.Thread(target=server.shutdown, daemon=True).start()
 

@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Network access for LAN uploads; ACCESS_LOCAL_NETWORK is enforced at runtime on Android 17+ -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
-    <!-- Health Connect read permissions -->
+    <!-- Health Connect read permissions covering all six synced metric categories -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_DISTANCE" />
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
@@ -16,9 +17,12 @@
     <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED" />
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
     <uses-permission android:name="android.permission.health.READ_BODY_FAT" />
+
+    <!-- Optional Health Connect capabilities: background WorkManager sync and >30-day YTD history -->
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
 
+    <!-- Package visibility required on Android 11+ to query the Health Connect provider app -->
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
         <intent>
@@ -38,6 +42,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.HealthBridge">
 
+        <!-- Main Compose dashboard and settings activity -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -50,7 +55,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Required for Android 13 and lower Health Connect rationale -->
+        <!-- Required for Android 13 and lower Health Connect privacy rationale link -->
         <activity
             android:name=".PermissionsRationaleActivity"
             android:exported="true"
@@ -61,7 +66,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Required for Android 14+ Health Connect privacy usage link -->
+        <!-- Required for Android 14+ Health Connect "Privacy policy" entry in system settings -->
         <activity-alias
             android:name="ViewPermissionUsageActivity"
             android:exported="true"

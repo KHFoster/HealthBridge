@@ -18,12 +18,20 @@ import com.example.healthbridge.data.preferences.SyncSettings
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
+/**
+ * Combined result returned by [SyncManager.syncOnce], carrying the persisted status snapshot,
+ * the exported payload (for live UI preview), and whether a background worker should retry.
+ */
 data class SyncOutcome(
     val snapshot: SyncResultSnapshot,
     val payload: HealthPayload? = null,
     val isRetryable: Boolean = false
 )
 
+/**
+ * Coordinates reading health data from Health Connect, uploading it to the Raspberry Pi,
+ * persisting the outcome in DataStore, and managing periodic [WorkManager] schedules.
+ */
 class SyncManager(
     private val context: Context,
     private val preferences: SyncPreferencesRepository,
@@ -31,6 +39,13 @@ class SyncManager(
     private val apiClient: PiApiClient
 ) {
 
+    /**
+     * Executes a single end-to-end sync cycle:
+     * 1. Reads current [SyncSettings] from DataStore.
+     * 2. Verifies enabled metrics and Health Connect availability.
+     * 3. Reads & aggregates Health Connect records into a [HealthPayload].
+     * 4. Uploads the payload to the Raspberry Pi and records the [SyncResultSnapshot].
+     */
     suspend fun syncOnce(): SyncOutcome {
         val settings = preferences.settings.first()
         val nowMs = System.currentTimeMillis()
@@ -67,6 +82,7 @@ class SyncManager(
                 yearlyStepGoal = settings.yearlyStepGoal
             )
         } catch (e: SecurityException) {
+            // Permission errors are not retryable until the user re-grants access.
             val snapshot = SyncResultSnapshot(
                 timestampEpochMs = nowMs,
                 success = false,
@@ -114,6 +130,9 @@ class SyncManager(
         }
     }
 
+    /**
+     * Enqueues or cancels the unique periodic [HealthSyncWorker] job to match [settings].
+     */
     fun applySchedule(settings: SyncSettings) {
         val workManager = WorkManager.getInstance(context)
         if (!settings.autoSyncEnabled) {
@@ -121,6 +140,7 @@ class SyncManager(
             return
         }
 
+        // Restrict to home Wi-Fi when requested so mobile data isn't spent trying to reach a LAN IP.
         val networkType = if (settings.requireUnmeteredWifi) {
             NetworkType.UNMETERED
         } else {
@@ -131,6 +151,7 @@ class SyncManager(
             .setRequiredNetworkType(networkType)
             .build()
 
+        // WorkManager enforces a 15-minute minimum interval for periodic requests.
         val intervalMinutes = settings.syncIntervalMinutes.toLong().coerceAtLeast(15L)
         val request = PeriodicWorkRequestBuilder<HealthSyncWorker>(
             intervalMinutes,

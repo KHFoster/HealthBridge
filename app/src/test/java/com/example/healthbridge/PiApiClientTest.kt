@@ -19,8 +19,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * JVM unit tests verifying URL validation, JSON serialization, Bearer token handling,
+ * retry classification, and GET reachability probing in [PiApiClient].
+ */
 class PiApiClientTest {
 
+    /** Ensures local `.local`, LAN IP, and HTTPS endpoint URLs pass validation. */
     @Test
     fun validateServerUrl_acceptsHttpAndHttps() {
         val client = PiApiClient()
@@ -29,6 +34,7 @@ class PiApiClientTest {
         assertNull(client.validateServerUrl("http://192.168.1.50:5000/health"))
     }
 
+    /** Ensures blank strings, non-HTTP schemes, and malformed URLs return a validation message. */
     @Test
     fun validateServerUrl_rejectsBlankAndInvalid() {
         val client = PiApiClient()
@@ -37,11 +43,13 @@ class PiApiClientTest {
         assertNotNull(client.validateServerUrl("not a url"))
     }
 
+    /** Verifies POST payloads serialize default fields (including YTD/MTD/goal) and attach Bearer auth. */
     @Test
     fun uploadHealthPayload_sendsJsonAndBearerToken() = runBlocking {
         var capturedRequest: Request? = null
         var capturedBody = ""
 
+        // Intercept the OkHttp call in-memory so tests run fast without opening real sockets.
         val fakeClient = OkHttpClient.Builder()
             .addInterceptor { chain ->
                 val req = chain.request()
@@ -99,6 +107,7 @@ class PiApiClientTest {
         assertTrue(capturedBody.contains("com.sec.android.app.shealth"))
     }
 
+    /** Ensures no `Authorization` header is sent when the user leaves the API token blank. */
     @Test
     fun uploadHealthPayload_omitsAuthorizationWhenTokenBlank() = runBlocking {
         var authHeader: String? = "SENTINEL"
@@ -133,6 +142,7 @@ class PiApiClientTest {
         assertNull(authHeader)
     }
 
+    /** Confirms HTTP 5xx responses are flagged retryable so WorkManager backs off and retries. */
     @Test
     fun uploadHealthPayload_marksServerErrorsRetryable() = runBlocking {
         val fakeClient = OkHttpClient.Builder()
@@ -165,6 +175,7 @@ class PiApiClientTest {
         assertTrue(failure.isRetryable)
     }
 
+    /** Verifies GET connection probes accept HTTP 405 from POST-only receiver endpoints. */
     @Test
     fun testConnection_treats405AsReachable() = runBlocking {
         val fakeClient = OkHttpClient.Builder()

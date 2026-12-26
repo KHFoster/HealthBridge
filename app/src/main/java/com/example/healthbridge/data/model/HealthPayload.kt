@@ -2,6 +2,12 @@ package com.example.healthbridge.data.model
 
 import kotlinx.serialization.Serializable
 
+/**
+ * High-level metric groups the user can individually enable or disable in Settings.
+ *
+ * Each category maps to one or more Health Connect read permissions in
+ * [com.example.healthbridge.data.health.HealthConnectRepository.CATEGORY_PERMISSIONS].
+ */
 enum class MetricCategory(
     val label: String,
     val description: String
@@ -32,13 +38,25 @@ enum class MetricCategory(
     )
 }
 
+/**
+ * Top-level JSON document posted to the Raspberry Pi endpoint (`POST /api/health`).
+ *
+ * Contains both pre-aggregated [summary] KPIs for instant dashboard rendering and raw
+ * time-series record lists for charts (Heart Rate Trend, Steps by Hour, Sleep Stages).
+ */
 @Serializable
 data class HealthPayload(
+    /** Wire format version checked by the server to support future schema migrations. */
     val schemaVersion: Int = 1,
+    /** Human-readable phone model (e.g., `"samsung SM-S918U"`). */
     val deviceModel: String,
+    /** ISO-8601 UTC timestamp when this export was generated. */
     val exportedAt: String,
+    /** ISO-8601 UTC start of the raw record lookback window. */
     val windowStart: String,
+    /** ISO-8601 UTC end of the raw record lookback window (typically `exportedAt`). */
     val windowEnd: String,
+    /** Deduplicated today, month-to-date, and year-to-date KPI totals. */
     val summary: HealthSummary = HealthSummary(),
     val steps: List<StepsEntry> = emptyList(),
     val distance: List<DistanceEntry> = emptyList(),
@@ -52,6 +70,7 @@ data class HealthPayload(
     val weight: List<WeightEntry> = emptyList(),
     val bodyFat: List<BodyFatEntry> = emptyList()
 ) {
+    /** Total number of raw records across all metric lists in this payload. */
     val totalRecordCount: Int
         get() = steps.size +
             distance.size +
@@ -66,26 +85,41 @@ data class HealthPayload(
             bodyFat.size
 }
 
+/**
+ * Aggregated headline metrics displayed in the Android preview and Raspberry Pi KPI cards.
+ *
+ * Nullable fields indicate that a metric category was disabled, unpermitted, or has no data yet.
+ */
 @Serializable
 data class HealthSummary(
+    /** Deduplicated step total from local midnight to `exportedAt`. */
     val steps: Long? = null,
+    /** Deduplicated distance in meters from local midnight to `exportedAt`. */
     val distanceMeters: Double? = null,
+    /** Deduplicated active calories burned (kcal) today, excluding BMR. */
     val activeCaloriesKcal: Double? = null,
+    /** Deduplicated total calories burned (kcal) today, including resting BMR. */
     val totalCaloriesKcal: Double? = null,
     val latestHeartRateBpm: Long? = null,
     val averageHeartRateBpm: Double? = null,
     val latestRestingHeartRateBpm: Long? = null,
     val latestSpo2Percent: Double? = null,
+    /** Duration of the most recent sleep session in minutes. */
     val lastSleepMinutes: Long? = null,
     val latestWeightKg: Double? = null,
     val latestBodyFatPercent: Double? = null,
     val workoutCount: Int = 0,
+    /** Aggregated step count from January 1 (local time) through `exportedAt`. */
     val yearToDateSteps: Long? = null,
+    /** Aggregated step count from the 1st of the current month through `exportedAt`. */
     val monthToDateSteps: Long? = null,
+    /** Average daily steps for the current calendar year (`yearToDateSteps / dayOfYear`). */
     val dailyAverageSteps: Double? = null,
+    /** User-configured yearly step goal rendered as the progress bar target on the Pi. */
     val yearlyStepGoal: Long = 4_000_000L
 )
 
+/** Raw step interval reported by a specific data source package (e.g., Samsung Health). */
 @Serializable
 data class StepsEntry(
     val startTime: String,
@@ -94,6 +128,7 @@ data class StepsEntry(
     val source: String
 )
 
+/** Raw distance interval in meters. */
 @Serializable
 data class DistanceEntry(
     val startTime: String,
@@ -102,6 +137,7 @@ data class DistanceEntry(
     val source: String
 )
 
+/** Single instantaneous heart rate or resting heart rate measurement in beats per minute. */
 @Serializable
 data class HeartRateEntry(
     val time: String,
@@ -109,6 +145,7 @@ data class HeartRateEntry(
     val source: String
 )
 
+/** Single blood oxygen saturation (SpO2) reading as a percentage (0–100). */
 @Serializable
 data class OxygenSaturationEntry(
     val time: String,
@@ -116,6 +153,7 @@ data class OxygenSaturationEntry(
     val source: String
 )
 
+/** Full sleep session along with its individual stage breakdown (Light, Deep, REM, Awake). */
 @Serializable
 data class SleepSessionEntry(
     val startTime: String,
@@ -126,6 +164,7 @@ data class SleepSessionEntry(
     val source: String
 )
 
+/** Individual sleep stage interval nested inside a [SleepSessionEntry]. */
 @Serializable
 data class SleepStageEntry(
     val startTime: String,
@@ -133,6 +172,7 @@ data class SleepStageEntry(
     val stage: String
 )
 
+/** Recorded workout session with normalized type label (e.g., `"RUNNING"`, `"WALKING"`). */
 @Serializable
 data class ExerciseSessionEntry(
     val startTime: String,
@@ -143,6 +183,7 @@ data class ExerciseSessionEntry(
     val source: String
 )
 
+/** Active or total energy expenditure over a time interval in kilocalories. */
 @Serializable
 data class CaloriesEntry(
     val startTime: String,
@@ -151,6 +192,7 @@ data class CaloriesEntry(
     val source: String
 )
 
+/** Point-in-time body weight reading in kilograms. */
 @Serializable
 data class WeightEntry(
     val time: String,
@@ -158,6 +200,7 @@ data class WeightEntry(
     val source: String
 )
 
+/** Point-in-time body fat percentage reading. */
 @Serializable
 data class BodyFatEntry(
     val time: String,
@@ -165,6 +208,7 @@ data class BodyFatEntry(
     val source: String
 )
 
+/** Persisted summary of the most recent sync attempt shown in the Android app's Status card. */
 @Serializable
 data class SyncResultSnapshot(
     val timestampEpochMs: Long,

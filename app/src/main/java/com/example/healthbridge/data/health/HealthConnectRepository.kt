@@ -41,12 +41,17 @@ import java.time.ZoneId
 import kotlin.math.roundToLong
 import kotlin.reflect.KClass
 
+/** Availability state of the system Health Connect provider on this device. */
 enum class HealthConnectAvailability {
     AVAILABLE,
     UPDATE_REQUIRED,
     UNAVAILABLE
 }
 
+/**
+ * Snapshot of granted vs. missing Health Connect permissions, including optional
+ * background-read and historical (>30-day) capabilities.
+ */
 data class PermissionStatus(
     val availability: HealthConnectAvailability,
     val grantedPermissions: Set<String>,
@@ -56,12 +61,20 @@ data class PermissionStatus(
     val isHistoryReadSupported: Boolean = false,
     val isHistoryReadGranted: Boolean = false
 ) {
+    /** True when Health Connect is usable and every enabled metric category has permission. */
     val allRequiredGranted: Boolean
         get() = availability == HealthConnectAvailability.AVAILABLE && missingCategoryPermissions.isEmpty()
 }
 
+/**
+ * Data access layer for Android Health Connect (the bridge receiving Samsung Health records).
+ *
+ * Handles SDK availability checks, permission mapping, resilient paginated record reads, and
+ * deduplicated daily/monthly/yearly aggregations.
+ */
 class HealthConnectRepository(private val context: Context) {
 
+    /** Lazily resolves the [HealthConnectClient] only when the provider is available. */
     private val client: HealthConnectClient?
         get() = if (getAvailability() == HealthConnectAvailability.AVAILABLE) {
             HealthConnectClient.getOrCreate(context)
@@ -69,6 +82,7 @@ class HealthConnectRepository(private val context: Context) {
             null
         }
 
+    /** Checks whether Health Connect is installed, requires an update, or is unsupported. */
     fun getAvailability(): HealthConnectAvailability =
         when (HealthConnectClient.getSdkStatus(context, PROVIDER_PACKAGE_NAME)) {
             HealthConnectClient.SDK_AVAILABLE -> HealthConnectAvailability.AVAILABLE
@@ -77,12 +91,17 @@ class HealthConnectRepository(private val context: Context) {
             else -> HealthConnectAvailability.UNAVAILABLE
         }
 
+    /** Returns the union of Health Connect read permission strings for [categories]. */
     fun permissionsFor(categories: Set<MetricCategory>): Set<String> = buildSet {
         categories.forEach { category ->
             addAll(CATEGORY_PERMISSIONS[category].orEmpty())
         }
     }
 
+    /**
+     * Builds the full set of permissions to pass into the Health Connect permission prompt,
+     * optionally adding background read (for WorkManager) and history read (for full-year YTD steps).
+     */
     fun requestablePermissions(
         categories: Set<MetricCategory>,
         includeBackground: Boolean,
@@ -97,6 +116,7 @@ class HealthConnectRepository(private val context: Context) {
         }
     }
 
+    /** Returns true if the platform supports reading Health Connect records in the background. */
     fun isBackgroundReadSupported(): Boolean {
         val hc = client ?: return false
         return hc.features.getFeatureStatus(
@@ -104,6 +124,7 @@ class HealthConnectRepository(private val context: Context) {
         ) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
     }
 
+    /** Returns true if the platform supports reading Health Connect history older than 30 days. */
     fun isHistoryReadSupported(): Boolean {
         val hc = client ?: return false
         return hc.features.getFeatureStatus(
@@ -111,6 +132,7 @@ class HealthConnectRepository(private val context: Context) {
         ) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
     }
 
+    /** Queries Health Connect for currently granted permissions and compares them against [enabledMetrics]. */
     suspend fun getPermissionStatus(enabledMetrics: Set<MetricCategory>): PermissionStatus {
         val availability = getAvailability()
         if (availability != HealthConnectAvailability.AVAILABLE) {
@@ -150,6 +172,10 @@ class HealthConnectRepository(private val context: Context) {
         )
     }
 
+    /**
+     * Reads raw time-series records across [lookbackDays] and computes deduplicated today,
+     * month-to-date, and year-to-date summary KPIs into a single [HealthPayload].
+     */
     suspend fun readPayload(
         enabledMetrics: Set<MetricCategory>,
         lookbackDays: Int,
@@ -160,6 +186,7 @@ class HealthConnectRepository(private val context: Context) {
         val hc = client ?: error("Health Connect is not available on this device.")
         val granted = hc.permissionController.getGrantedPermissions()
 
+        // Derive calendar boundaries from the same `now` instant to avoid midnight race conditions.
         val todayDate = now.atZone(zoneId).toLocalDate()
         val startOfToday = todayDate.atStartOfDay(zoneId).toInstant()
         val startOfMonth = todayDate.withDayOfMonth(1).atStartOfDay(zoneId).toInstant()
@@ -446,6 +473,10 @@ class HealthConnectRepository(private val context: Context) {
         )
     }
 
+    /**
+     * Paginates through all records of [recordType] within `[start, end)`, using
+     * [readTimeRangeWithRecovery] to isolate and skip any malformed stored record.
+     */
     private suspend fun <T : Record> readAllRecords(
         hc: HealthConnectClient,
         recordType: KClass<T>,
@@ -501,6 +532,10 @@ class HealthConnectRepository(private val context: Context) {
         internal const val MAX_RECOVERY_SPLITS = 64
         const val PROVIDER_PACKAGE_NAME = "com.google.android.apps.healthdata"
 
+        /**
+         * Builds a [TimeRangeFilter] guaranteed to satisfy `start < end`, preventing crashes
+         * at exact midnight (`now == startOfDay`) or under minor clock skew.
+         */
         internal fun safeTimeRange(start: Instant, end: Instant): TimeRangeFilter {
             val safeEnd = if (end.isAfter(start)) end else start.plusMillis(1)
             return TimeRangeFilter.between(start, safeEnd)
@@ -534,6 +569,7 @@ class HealthConnectRepository(private val context: Context) {
                     for (item in readSlice(sliceStart, sliceEnd)) {
                         val id = idSelector(item)
                         if (id.isNotBlank()) {
+                            // Deduplicate records that overlap a binary split boundary.
                             collectedById[id] = item
                         } else {
                             fallbackItems.add(item)
@@ -574,6 +610,7 @@ class HealthConnectRepository(private val context: Context) {
         val BACKGROUND_READ_PERMISSION = HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND
         val HISTORY_READ_PERMISSION = HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY
 
+        /** Maps each user-facing [MetricCategory] toggle to its underlying Health Connect permissions. */
         val CATEGORY_PERMISSIONS: Map<MetricCategory, Set<String>> = mapOf(
             MetricCategory.STEPS_AND_DISTANCE to setOf(READ_STEPS, READ_DISTANCE),
             MetricCategory.HEART_RATE to setOf(READ_HEART_RATE, READ_RESTING_HEART_RATE, READ_OXYGEN_SATURATION),
@@ -583,6 +620,7 @@ class HealthConnectRepository(private val context: Context) {
             MetricCategory.BODY_COMPOSITION to setOf(READ_WEIGHT, READ_BODY_FAT)
         )
 
+        /** Converts a Health Connect integer sleep stage constant into a readable JSON enum string. */
         private fun mapSleepStage(stage: Int): String = when (stage) {
             SleepSessionRecord.STAGE_TYPE_AWAKE -> "AWAKE"
             SleepSessionRecord.STAGE_TYPE_SLEEPING -> "SLEEPING"
@@ -594,6 +632,7 @@ class HealthConnectRepository(private val context: Context) {
             else -> "UNKNOWN"
         }
 
+        /** Converts a Health Connect integer exercise type constant into a readable JSON label. */
         private fun mapExerciseType(type: Int): String = when (type) {
             ExerciseSessionRecord.EXERCISE_TYPE_WALKING -> "WALKING"
             ExerciseSessionRecord.EXERCISE_TYPE_RUNNING -> "RUNNING"
@@ -615,6 +654,7 @@ class HealthConnectRepository(private val context: Context) {
             else -> "WORKOUT_$type"
         }
 
+        /** Rounds a [Double] to [decimals] fractional digits for compact JSON serialization. */
         private fun Double.roundTo(decimals: Int): Double {
             var factor = 1.0
             repeat(decimals) { factor *= 10.0 }

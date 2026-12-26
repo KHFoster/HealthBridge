@@ -16,12 +16,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Transient state for the "Test Connection" button in the Bridge and Settings screens. */
 data class ConnectionTestState(
     val isTesting: Boolean = false,
     val success: Boolean? = null,
     val message: String? = null
 )
 
+/**
+ * Single immutable UI state rendered by [HealthBridgeScreen].
+ */
 data class HealthBridgeUiState(
     val settings: SyncSettings = SyncSettings(),
     val permissionStatus: PermissionStatus = PermissionStatus(
@@ -40,6 +44,10 @@ data class HealthBridgeUiState(
     val statusBanner: String? = null
 )
 
+/**
+ * Coordinates UI actions, DataStore settings collection, live Health Connect preview refreshes,
+ * manual sync execution, and Raspberry Pi connection tests.
+ */
 class HealthBridgeViewModel(
     private val container: AppContainer,
     private val requiresLocalNetworkPermission: Boolean,
@@ -55,6 +63,7 @@ class HealthBridgeViewModel(
     val uiState: StateFlow<HealthBridgeUiState> = _uiState.asStateFlow()
 
     init {
+        // Reactively observe DataStore settings and refresh Health Connect preview whenever they change.
         viewModelScope.launch {
             container.preferences.settings.collect { settings ->
                 _uiState.update { it.copy(settings = settings) }
@@ -63,10 +72,12 @@ class HealthBridgeViewModel(
         }
     }
 
+    /** Updates state after the Android 17 Local Network permission dialog resolves. */
     fun onLocalNetworkPermissionState(granted: Boolean) {
         _uiState.update { it.copy(localNetworkPermissionGranted = granted) }
     }
 
+    /** Returns the Health Connect permission set needed for the currently enabled metric categories. */
     fun requestablePermissions(includeBackground: Boolean = true): Set<String> {
         return container.healthConnect.requestablePermissions(
             categories = _uiState.value.settings.enabledMetrics,
@@ -74,6 +85,7 @@ class HealthBridgeViewModel(
         )
     }
 
+    /** Re-queries Health Connect permissions and reloads the on-device metric summary preview. */
     fun refreshState(localNetworkGranted: Boolean) {
         _uiState.update { it.copy(localNetworkPermissionGranted = localNetworkGranted) }
         viewModelScope.launch {
@@ -81,6 +93,7 @@ class HealthBridgeViewModel(
         }
     }
 
+    /** Queries granted Health Connect permissions and fetches a fresh local [HealthSummary] preview. */
     private suspend fun refreshPermissionsAndPreview(settings: SyncSettings) {
         val permStatus = container.healthConnect.getPermissionStatus(settings.enabledMetrics)
         _uiState.update { it.copy(permissionStatus = permStatus) }
@@ -107,6 +120,7 @@ class HealthBridgeViewModel(
         }
     }
 
+    /** Triggers an immediate manual sync to the Raspberry Pi, ignoring duplicate taps while in flight. */
     fun syncNow() {
         if (_uiState.value.isSyncing) return
         viewModelScope.launch {
@@ -122,6 +136,7 @@ class HealthBridgeViewModel(
         }
     }
 
+    /** Runs a live HTTP reachability probe against [serverUrl] with optional [apiToken]. */
     fun testConnection(serverUrl: String, apiToken: String) {
         viewModelScope.launch {
             _uiState.update {
@@ -144,6 +159,7 @@ class HealthBridgeViewModel(
         }
     }
 
+    /** Validates and persists the Raspberry Pi server URL and Bearer token in DataStore. */
     fun saveServerConfig(serverUrl: String, apiToken: String) {
         val error = container.piApiClient.validateServerUrl(serverUrl)
         if (error != null) {
@@ -164,6 +180,7 @@ class HealthBridgeViewModel(
         }
     }
 
+    /** Toggles periodic background syncing and updates the WorkManager schedule accordingly. */
     fun setAutoSyncEnabled(enabled: Boolean) {
         viewModelScope.launch {
             container.preferences.setAutoSyncEnabled(enabled)
@@ -181,6 +198,7 @@ class HealthBridgeViewModel(
         }
     }
 
+    /** Updates the periodic sync cadence and reschedules WorkManager when auto-sync is active. */
     fun setSyncIntervalMinutes(minutes: Int) {
         viewModelScope.launch {
             container.preferences.setSyncIntervalMinutes(minutes)
@@ -191,12 +209,14 @@ class HealthBridgeViewModel(
         }
     }
 
+    /** Updates how many days of raw Health Connect history are uploaded on each sync. */
     fun setLookbackDays(days: Int) {
         viewModelScope.launch {
             container.preferences.setLookbackDays(days)
         }
     }
 
+    /** Updates the Wi-Fi-only WorkManager constraint and reapplies the schedule if active. */
     fun setRequireUnmeteredWifi(required: Boolean) {
         viewModelScope.launch {
             container.preferences.setRequireUnmeteredWifi(required)
@@ -207,12 +227,14 @@ class HealthBridgeViewModel(
         }
     }
 
+    /** Enables or disables syncing for a specific [MetricCategory]. */
     fun setMetricEnabled(category: MetricCategory, enabled: Boolean) {
         viewModelScope.launch {
             container.preferences.setMetricEnabled(category, enabled)
         }
     }
 
+    /** Clamps and saves the annual step goal synced to the Raspberry Pi dashboard. */
     fun setYearlyStepGoal(goal: Long) {
         val clamped = goal.coerceIn(
             SyncSettings.MIN_YEARLY_STEP_GOAL,
@@ -228,10 +250,12 @@ class HealthBridgeViewModel(
         }
     }
 
+    /** Clears the transient snackbar message after it has been displayed. */
     fun clearBanner() {
         _uiState.update { it.copy(statusBanner = null) }
     }
 
+    /** Manual [ViewModelProvider.Factory] injecting [AppContainer] and API 37 LAN state. */
     class Factory(
         private val container: AppContainer,
         private val requiresLocalNetworkPermission: Boolean,

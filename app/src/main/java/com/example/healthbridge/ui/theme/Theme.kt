@@ -40,6 +40,12 @@ private val LightColorScheme = lightColorScheme(
     onTertiaryContainer = RaspberryOnTertiaryContainerLight
 )
 
+/**
+ * Root Material 3 theme for HealthBridge.
+ *
+ * Defaults to the custom Teal/Slate/Raspberry brand palette (`dynamicColor = false`) so the
+ * Android companion app visually matches the Raspberry Pi dashboard theme.
+ */
 @Composable
 fun HealthBridgeTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
