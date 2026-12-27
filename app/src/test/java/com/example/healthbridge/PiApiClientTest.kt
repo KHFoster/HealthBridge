@@ -3,6 +3,7 @@ package com.example.healthbridge
 import com.example.healthbridge.data.model.HealthPayload
 import com.example.healthbridge.data.model.HealthSummary
 import com.example.healthbridge.data.model.StepsEntry
+import com.example.healthbridge.data.network.CalendarSourcesResult
 import com.example.healthbridge.data.network.PiApiClient
 import com.example.healthbridge.data.network.UploadResult
 import kotlinx.coroutines.runBlocking
@@ -194,5 +195,54 @@ class PiApiClientTest {
         val result = apiClient.testConnection("http://192.168.1.10:8000/api/health", "")
         assertTrue(result is UploadResult.Success)
         assertEquals(405, (result as UploadResult.Success).statusCode)
+    }
+
+    /** Verifies calendar URL derivation, webcal validation, and add/delete HTTP calls. */
+    @Test
+    fun calendarSources_validatesAndCallsPiEndpoints() = runBlocking {
+        val requests = mutableListOf<Pair<String, String>>()
+        val fakeClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                requests.add(req.method to req.url.toString())
+                val responseJson = if (req.method == "DELETE") {
+                    """{"ok":true,"calendars":[]}"""
+                } else {
+                    """{"ok":true,"calendars":[{"id":"abc123def456","label":"Work Outlook","provider":"Outlook / Microsoft 365","urlPreview":"https://outlook.office365.com/…/calendar.ics","removable":true}]}"""
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(responseJson.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val apiClient = PiApiClient(httpClient = fakeClient)
+        assertNull(apiClient.validateCalendarUrl("webcal://outlook.office365.com/owa/calendar/test/calendar.ics"))
+        assertNotNull(apiClient.validateCalendarUrl("not-a-url"))
+
+        val added = apiClient.addCalendarSource(
+            serverUrl = "http://192.168.1.127:8000/api/health",
+            apiToken = "tok",
+            label = "Work Outlook",
+            calendarUrl = "webcal://outlook.office365.com/owa/calendar/test/calendar.ics"
+        )
+        assertTrue(added is CalendarSourcesResult.Success)
+        assertEquals(1, (added as CalendarSourcesResult.Success).calendars.size)
+        assertEquals("Work Outlook", added.calendars[0].label)
+
+        val deleted = apiClient.deleteCalendarSource(
+            serverUrl = "http://192.168.1.127:8000/api/health",
+            apiToken = "tok",
+            sourceId = "abc123def456"
+        )
+        assertTrue(deleted is CalendarSourcesResult.Success)
+        assertEquals(0, (deleted as CalendarSourcesResult.Success).calendars.size)
+
+        assertEquals("POST" to "http://192.168.1.127:8000/api/calendar/sources", requests[0])
+        assertEquals("DELETE" to "http://192.168.1.127:8000/api/calendar/sources/abc123def456", requests[1])
     }
 }

@@ -78,13 +78,13 @@ Parts list for building the all-in-one **Raspberry Pi 3 + JRP7002 7" display** d
 *(Optional: Adafruit `4218` / `1528-4218-ND` round panel-mount USB-C extension if not recessing `#4090` directly into the enclosure wall.)*
 
 ### 5-Switch Raspberry Pi 3 GPIO Pinout (Active-LOW, Internal Pull-Ups)
-| Switch | Signal | Physical Pin | Common Return |
-| :--- | :--- | :---: | :--- |
-| **SW1** | `GPIO17` | **11** | `GND` (**Pin 14**) |
-| **SW2** | `GPIO27` | **13** | `GND` (**Pin 14**) |
-| **SW3** | `GPIO22` | **15** | `GND` (**Pin 14**) |
-| **SW4** | `GPIO23` | **16** | `GND` (**Pin 14**) |
-| **SW5** | `GPIO24` | **18** | `GND` (**Pin 14**) |
+| Switch | Assigned Function | Signal | Physical Pin | Common Return |
+| :--- | :--- | :--- | :---: | :--- |
+| **SW1** | Screen On / Off | `GPIO17` | **11** | `GND` (**Pin 14**) |
+| **SW2** | Clock Face | `GPIO27` | **13** | `GND` (**Pin 14**) |
+| **SW3** | Health Dashboard | `GPIO22` | **15** | `GND` (**Pin 14**) |
+| **SW4** | Calendar (Today + Week) | `GPIO23` | **16** | `GND` (**Pin 14**) |
+| **SW5** | Open *(Unassigned)* | `GPIO24` | **18** | `GND` (**Pin 14**) |
 
 ![5x Cherry MX Switch Wiring Diagram to Raspberry Pi 3](docs/images/switch-wiring-diagram.png)
 
@@ -111,17 +111,18 @@ Editable SVG/HTML sources for the diagrams and alternate purple/green dashboard 
   - **Weight & Body Fat**
 - **Android 17 (API 37) ready:** declares and requests `ACCESS_LOCAL_NETWORK` at runtime so LAN calls to `.local` hostnames or local IPs work cleanly.
 - **Sync engine:** manual **Sync Now** button plus optional periodic **WorkManager** background sync (15m–6h interval, 1d–14d lookback window, Wi-Fi-only toggle, exponential backoff).
-- **Material 3 UI:** two-tab Compose app (**Bridge** dashboard + **Settings**) with DataStore persistence, live Health Connect preview, optional Bearer token, and endpoint connection testing.
+- **Material 3 UI:** three-tab Compose app (**Bridge** dashboard, **Calendars** manager for adding/removing Google Calendar & Outlook/Microsoft 365 `.ics` feeds on the Pi, and **Settings**) with DataStore persistence, live Health Connect preview, optional Bearer token, and endpoint connection testing.
 
 ### Raspberry Pi 3 Webserver & Dashboard (`raspberry-pi/`)
-- **Zero-dependency Python 3 server** (`http.server` + `sqlite3`, ~15 MB RAM — no `pip` installs or ARM wheel compiling required).
+- **Zero-dependency Python 3 server** (`http.server` + `sqlite3` + custom `.ics` parser in `calendar_ics.py`, ~15 MB RAM — no `pip` installs or ARM wheel compiling required).
 - **SQLite storage** in WAL mode, auto-pruned to the latest 200 sync snapshots to protect microSD cards.
-- **Offline-friendly `1024×600` dashboard** tailored for the non-touch **JRP7002** display:
-  - Zero-scroll layout with live clock and Live/Stale status indicator
-  - Balanced 3×2 KPI cards (Steps, Heart Rate, Calories, Sleep, Workouts, Body Composition)
-  - Inline SVG **Heart Rate Trend** line chart and **Steps by Hour** bar chart (splits cross-hour intervals proportionally and deduplicates overlapping sources)
-  - Sleep stages breakdown bar and **Accumulated Steps (YTD)** card showing monthly total, daily average, and progress toward a yearly step goal configurable in the Android app
-  - Auto-refreshes every 30 seconds (`R` key fallback if a keyboard is attached)
+- **Offline-friendly `1024×600` multi-view dashboard** tailored for the non-touch **JRP7002** display (keys `1`–`5` mirror the 5 Cherry MX switches):
+  - **Button 1:** Screen On / Off blackout overlay
+  - **Button 2:** Full-screen minimalist **Clock Face**
+  - **Button 3:** Zero-scroll **Health Dashboard** with live clock, 3×2 KPI cards, inline SVG Heart Rate Trend & Steps by Hour charts, sleep stages bar, and **Accumulated Steps (YTD)** progress toward a configurable yearly goal
+  - **Button 4:** **Calendar View** combining Today's detailed schedule (with live `NOW` highlight) and a 7-day week overview from Google Calendar, Outlook / Microsoft 365, or Apple iCloud `.ics` feeds
+  - **Button 5:** Open for future assignment
+  - Auto-refreshes health every 30s and calendars every 5m (`R` key forces immediate refresh; `D` toggles Calendar demo mode)
 - Optional Bearer token auth via `HEALTHBRIDGE_TOKEN`.
 - Ready-to-use `systemd` unit (`healthbridge.service`) for auto-start on boot.
 

@@ -78,6 +78,9 @@ class MainActivity : ComponentActivity() {
                     onToggleUnmeteredWifi = viewModel::setRequireUnmeteredWifi,
                     onToggleMetric = viewModel::setMetricEnabled,
                     onSaveYearlyStepGoal = viewModel::setYearlyStepGoal,
+                    onLoadCalendars = viewModel::loadCalendars,
+                    onAddCalendar = viewModel::addCalendar,
+                    onRemoveCalendar = viewModel::removeCalendar,
                     onDismissBanner = viewModel::clearBanner
                 )
             }

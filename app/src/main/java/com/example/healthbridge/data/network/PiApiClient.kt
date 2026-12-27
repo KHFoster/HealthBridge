@@ -1,8 +1,12 @@
 package com.example.healthbridge.data.network
 
+import com.example.healthbridge.data.model.AddCalendarSourceRequest
+import com.example.healthbridge.data.model.CalendarSource
+import com.example.healthbridge.data.model.CalendarSourcesResponse
 import com.example.healthbridge.data.model.HealthPayload
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -29,8 +33,22 @@ sealed class UploadResult {
 }
 
 /**
+ * Outcome of a calendar source management request against the Raspberry Pi server.
+ */
+sealed class CalendarSourcesResult {
+    /** Request succeeded and returned the latest list of configured calendars on the Pi. */
+    data class Success(val calendars: List<CalendarSource>) : CalendarSourcesResult()
+
+    /** Request failed due to invalid input, auth error, server error, or unreachable Pi. */
+    data class Failure(
+        val message: String,
+        val statusCode: Int? = null
+    ) : CalendarSourcesResult()
+}
+
+/**
  * OkHttp-based client responsible for validating endpoint URLs, testing Pi reachability,
- * and uploading serialized [HealthPayload] JSON documents over the local network.
+ * uploading serialized [HealthPayload] JSON documents, and managing calendar feeds on the Pi.
  */
 class PiApiClient(
     private val httpClient: OkHttpClient = defaultHttpClient(),
@@ -159,6 +177,156 @@ class PiApiClient(
                 )
             }
         }
+
+    /**
+     * Validates an iCal feed URL (Google Calendar, Outlook/Microsoft 365, Apple iCloud, etc.).
+     * Accepts `https://`, `http://`, and `webcal://`.
+     */
+    fun validateCalendarUrl(rawUrl: String): String? {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty()) return "Calendar URL cannot be empty."
+        val normalized = if (trimmed.startsWith("webcal://", ignoreCase = true)) {
+            "https://" + trimmed.substring(9)
+        } else {
+            trimmed
+        }
+        val parsed = normalized.toHttpUrlOrNull()
+            ?: return "Enter a valid https:// or webcal:// iCal (.ics) URL."
+        if (parsed.scheme != "http" && parsed.scheme != "https") {
+            return "Calendar URL must start with https://, http://, or webcal://."
+        }
+        return null
+    }
+
+    /**
+     * Derives the Raspberry Pi's `/api/calendar/sources` (or `/api/calendar/sources/{id}`) URL
+     * from the configured health ingestion [serverUrl].
+     */
+    fun resolveCalendarSourcesUrl(serverUrl: String, sourceId: String? = null): String? {
+        val base = serverUrl.trim().toHttpUrlOrNull() ?: return null
+        val path = if (sourceId.isNullOrBlank()) {
+            "/api/calendar/sources"
+        } else {
+            "/api/calendar/sources/${sourceId.trim()}"
+        }
+        return base.newBuilder()
+            .encodedPath(path)
+            .query(null)
+            .fragment(null)
+            .build()
+            .toString()
+    }
+
+    /** Fetches the list of calendar feeds currently configured on the Raspberry Pi. */
+    suspend fun fetchCalendarSources(
+        serverUrl: String,
+        apiToken: String
+    ): CalendarSourcesResult = withContext(Dispatchers.IO) {
+        val targetUrl = resolveCalendarSourcesUrl(serverUrl)
+            ?: return@withContext CalendarSourcesResult.Failure(
+                "Configure a valid Raspberry Pi Server URL in Settings first."
+            )
+
+        val request = buildAuthedRequest(targetUrl, apiToken).get().build()
+        executeCalendarSourcesCall(request)
+    }
+
+    /** Adds (or updates) a calendar `.ics` feed on the Raspberry Pi and returns the updated list. */
+    suspend fun addCalendarSource(
+        serverUrl: String,
+        apiToken: String,
+        label: String,
+        calendarUrl: String
+    ): CalendarSourcesResult = withContext(Dispatchers.IO) {
+        val targetUrl = resolveCalendarSourcesUrl(serverUrl)
+            ?: return@withContext CalendarSourcesResult.Failure(
+                "Configure a valid Raspberry Pi Server URL in Settings first."
+            )
+        val calError = validateCalendarUrl(calendarUrl)
+        if (calError != null) {
+            return@withContext CalendarSourcesResult.Failure(calError)
+        }
+
+        val bodyJson = json.encodeToString(
+            AddCalendarSourceRequest.serializer(),
+            AddCalendarSourceRequest(label = label.trim(), url = calendarUrl.trim())
+        )
+        val request = buildAuthedRequest(targetUrl, apiToken)
+            .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
+            .header("Content-Type", "application/json")
+            .build()
+        executeCalendarSourcesCall(request)
+    }
+
+    /** Deletes a saved calendar feed by [sourceId] on the Raspberry Pi and returns the remaining list. */
+    suspend fun deleteCalendarSource(
+        serverUrl: String,
+        apiToken: String,
+        sourceId: String
+    ): CalendarSourcesResult = withContext(Dispatchers.IO) {
+        val targetUrl = resolveCalendarSourcesUrl(serverUrl, sourceId)
+            ?: return@withContext CalendarSourcesResult.Failure(
+                "Configure a valid Raspberry Pi Server URL in Settings first."
+            )
+
+        val request = buildAuthedRequest(targetUrl, apiToken).delete().build()
+        executeCalendarSourcesCall(request)
+    }
+
+    /** Triggers an immediate `.ics` cache refresh on the Raspberry Pi (`GET /api/calendar?refresh=1`). */
+    suspend fun refreshPiCalendar(serverUrl: String, apiToken: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val base = serverUrl.trim().toHttpUrlOrNull() ?: return@withContext false
+            val targetUrl = base.newBuilder()
+                .encodedPath("/api/calendar")
+                .query("refresh=1")
+                .fragment(null)
+                .build()
+                .toString()
+            val request = buildAuthedRequest(targetUrl, apiToken).get().build()
+            runCatching {
+                httpClient.newCall(request).execute().use { it.isSuccessful }
+            }.getOrDefault(false)
+        }
+
+    private fun buildAuthedRequest(url: String, apiToken: String): Request.Builder {
+        val builder = Request.Builder()
+            .url(url)
+            .header("User-Agent", "HealthBridge-Android/1.0")
+        val trimmedToken = apiToken.trim()
+        if (trimmedToken.isNotEmpty()) {
+            builder.header("Authorization", "Bearer $trimmedToken")
+        }
+        return builder
+    }
+
+    private fun executeCalendarSourcesCall(request: Request): CalendarSourcesResult {
+        return try {
+            httpClient.newCall(request).execute().use { response ->
+                val code = response.code
+                val rawBody = response.body.string()
+                if (response.isSuccessful) {
+                    val parsed = json.decodeFromString(CalendarSourcesResponse.serializer(), rawBody)
+                    CalendarSourcesResult.Success(parsed.calendars)
+                } else {
+                    val serverError = runCatching {
+                        json.decodeFromString(CalendarSourcesResponse.serializer(), rawBody).error
+                    }.getOrNull()
+                    val msg = when {
+                        !serverError.isNullOrBlank() -> serverError
+                        code == 401 || code == 403 -> "Auth rejected (HTTP $code). Check your Bearer token."
+                        code == 404 -> "Pi server needs the latest calendar update (HTTP 404)."
+                        else -> "Server returned HTTP $code"
+                    }
+                    CalendarSourcesResult.Failure(message = msg, statusCode = code)
+                }
+            }
+        } catch (e: SerializationException) {
+            CalendarSourcesResult.Failure("Unexpected server response: ${e.message ?: "invalid JSON"}")
+        } catch (e: IOException) {
+            CalendarSourcesResult.Failure("Cannot reach Raspberry Pi: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
 
     companion object {
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()

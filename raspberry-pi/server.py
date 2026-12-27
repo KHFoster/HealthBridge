@@ -24,6 +24,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from calendar_ics import CalendarClient, build_demo_calendar
+
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
@@ -34,6 +36,10 @@ DEFAULT_DB_PATH = Path(os.environ.get("HEALTHBRIDGE_DB", str(BASE_DIR / "healthb
 DEFAULT_TOKEN = os.environ.get("HEALTHBRIDGE_TOKEN", "").strip()
 DEFAULT_MAX_BODY_BYTES = int(os.environ.get("HEALTHBRIDGE_MAX_BODY_BYTES", str(10 * 1024 * 1024)))
 DEFAULT_MAX_SYNC_HISTORY = int(os.environ.get("HEALTHBRIDGE_MAX_SYNCS", "200"))
+DEFAULT_CALENDAR_URLS_FILE = Path(
+    os.environ.get("HEALTHBRIDGE_CALENDAR_FILE", str(BASE_DIR / "calendar_urls.txt"))
+)
+DEFAULT_CALENDAR_REFRESH_SEC = int(os.environ.get("HEALTHBRIDGE_CALENDAR_REFRESH_SEC", "300"))
 
 
 def utc_now_iso() -> str:
@@ -222,10 +228,15 @@ class HealthBridgeServer(ThreadingHTTPServer):
         db: HealthDatabase,
         api_token: str = "",
         max_body_bytes: int = DEFAULT_MAX_BODY_BYTES,
+        calendar_client: CalendarClient | None = None,
     ) -> None:
         self.db = db
         self.api_token = api_token
         self.max_body_bytes = max_body_bytes
+        self.calendar_client = calendar_client or CalendarClient(
+            config_file=DEFAULT_CALENDAR_URLS_FILE,
+            refresh_seconds=DEFAULT_CALENDAR_REFRESH_SEC,
+        )
         super().__init__(server_address, HealthBridgeHandler)
 
 
@@ -275,7 +286,7 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
         return hmac.compare_digest(provided, expected)
 
     def do_GET(self) -> None:
-        """Handle GET routes: `/`, `/healthz`, `/api/health`, `/api/health/latest`, `/api/health/history`."""
+        """Handle GET routes: `/`, `/healthz`, `/api/health*`, and `/api/calendar`."""
         parsed = urlparse(self.path)
         route = parsed.path.rstrip("/") or "/"
 
@@ -290,8 +301,29 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
                     "status": "ok",
                     "syncCount": self.server.db.get_sync_count(),
                     "authRequired": bool(self.server.api_token),
+                    "calendarConfigured": self.server.calendar_client.is_configured(),
                     "serverTime": utc_now_iso(),
                 },
+            )
+            return
+
+        if route == "/api/calendar":
+            query = parse_qs(parsed.query)
+            if query.get("demo", ["0"])[0] in ("1", "true", "yes"):
+                self._send_json(HTTPStatus.OK, build_demo_calendar())
+                return
+            force = query.get("refresh", ["0"])[0] in ("1", "true", "yes")
+            data = self.server.calendar_client.get_calendar_data(force_refresh=force)
+            self._send_json(HTTPStatus.OK, data)
+            return
+
+        if route == "/api/calendar/sources":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            self._send_json(
+                HTTPStatus.OK,
+                {"calendars": self.server.calendar_client.list_sources()},
             )
             return
 
@@ -332,10 +364,67 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
 
         self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown path: {parsed.path}"})
 
+    def _read_json_object(self) -> dict[str, Any] | None:
+        """Read and validate a UTF-8 JSON object request body, sending an error response on failure."""
+        raw_length = self.headers.get("Content-Length")
+        if raw_length is None:
+            self._send_json(HTTPStatus.LENGTH_REQUIRED, {"error": "Content-Length header required"})
+            return None
+
+        try:
+            content_length = int(raw_length)
+        except ValueError:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid Content-Length"})
+            return None
+
+        if content_length <= 0:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Empty request body"})
+            return None
+
+        # Guard Raspberry Pi RAM against unexpectedly huge uploads.
+        if content_length > self.server.max_body_bytes:
+            self._send_json(
+                HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                {"error": f"Payload exceeds {self.server.max_body_bytes} bytes"},
+            )
+            return None
+
+        raw_body = self.rfile.read(content_length)
+        try:
+            payload = json.loads(raw_body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"Invalid JSON: {exc}"})
+            return None
+
+        if not isinstance(payload, dict):
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Expected a JSON object"})
+            return None
+        return payload
+
     def do_POST(self) -> None:
-        """Ingest a JSON HealthPayload posted by the Android app to `/api/health`."""
+        """Handle POST routes: `/api/health` ingestion and `/api/calendar/sources` creation."""
         parsed = urlparse(self.path)
         route = parsed.path.rstrip("/")
+
+        if route == "/api/calendar/sources":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            body = self._read_json_object()
+            if body is None:
+                return
+            label = str(body.get("label") or "")
+            url = str(body.get("url") or "")
+            try:
+                calendars = self.server.calendar_client.add_source(label=label, raw_url=url)
+            except ValueError as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Could not save calendar: {exc}"})
+                return
+            self._send_json(HTTPStatus.OK, {"ok": True, "calendars": calendars})
+            return
 
         if route != "/api/health":
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown path: {parsed.path}"})
@@ -345,38 +434,8 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
             return
 
-        raw_length = self.headers.get("Content-Length")
-        if raw_length is None:
-            self._send_json(HTTPStatus.LENGTH_REQUIRED, {"error": "Content-Length header required"})
-            return
-
-        try:
-            content_length = int(raw_length)
-        except ValueError:
-            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid Content-Length"})
-            return
-
-        if content_length <= 0:
-            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Empty request body"})
-            return
-
-        # Guard Raspberry Pi RAM against unexpectedly huge uploads.
-        if content_length > self.server.max_body_bytes:
-            self._send_json(
-                HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
-                {"error": f"Payload exceeds {self.server.max_body_bytes} bytes"},
-            )
-            return
-
-        raw_body = self.rfile.read(content_length)
-        try:
-            payload = json.loads(raw_body.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"Invalid JSON: {exc}"})
-            return
-
-        if not isinstance(payload, dict):
-            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Expected a JSON object"})
+        payload = self._read_json_object()
+        if payload is None:
             return
 
         sync_id = self.server.db.store_payload(payload)
@@ -388,6 +447,34 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
                 "receivedAt": utc_now_iso(),
             },
         )
+
+    def do_DELETE(self) -> None:
+        """Handle DELETE `/api/calendar/sources/<id>` to remove a saved calendar feed."""
+        parsed = urlparse(self.path)
+        route = parsed.path.rstrip("/")
+
+        prefix = "/api/calendar/sources/"
+        if not route.startswith(prefix):
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown path: {parsed.path}"})
+            return
+
+        if not self._is_authorized():
+            self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+            return
+
+        source_id = route[len(prefix) :].strip()
+        if not source_id or "/" in source_id:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid calendar ID"})
+            return
+
+        removed, calendars = self.server.calendar_client.remove_source(source_id)
+        if not removed:
+            self._send_json(
+                HTTPStatus.NOT_FOUND,
+                {"error": "Calendar not found (or managed via environment variable)"},
+            )
+            return
+        self._send_json(HTTPStatus.OK, {"ok": True, "calendars": calendars})
 
 
 def main() -> None:

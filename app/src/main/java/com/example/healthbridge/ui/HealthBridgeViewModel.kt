@@ -6,8 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.example.healthbridge.AppContainer
 import com.example.healthbridge.data.health.HealthConnectAvailability
 import com.example.healthbridge.data.health.PermissionStatus
+import com.example.healthbridge.data.model.CalendarSource
 import com.example.healthbridge.data.model.HealthSummary
 import com.example.healthbridge.data.model.MetricCategory
+import com.example.healthbridge.data.network.CalendarSourcesResult
 import com.example.healthbridge.data.network.UploadResult
 import com.example.healthbridge.data.preferences.SyncSettings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +23,16 @@ data class ConnectionTestState(
     val isTesting: Boolean = false,
     val success: Boolean? = null,
     val message: String? = null
+)
+
+/** State for the Calendars tab managing Google / Outlook / iCal feeds on the Raspberry Pi. */
+data class CalendarControlState(
+    val calendars: List<CalendarSource> = emptyList(),
+    val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
+    val deletingId: String? = null,
+    val errorMessage: String? = null,
+    val hasLoaded: Boolean = false
 )
 
 /**
@@ -41,6 +53,7 @@ data class HealthBridgeUiState(
     val isLoadingPreview: Boolean = false,
     val isSyncing: Boolean = false,
     val connectionTest: ConnectionTestState = ConnectionTestState(),
+    val calendarControl: CalendarControlState = CalendarControlState(),
     val statusBanner: String? = null
 )
 
@@ -246,6 +259,169 @@ class HealthBridgeViewModel(
                 it.copy(
                     statusBanner = "Yearly step goal saved (${String.format("%,d", clamped)} steps)."
                 )
+            }
+        }
+    }
+
+    /** Loads the configured calendar feeds from the Raspberry Pi and optionally refreshes its `.ics` cache. */
+    fun loadCalendars(forcePiRefresh: Boolean = false) {
+        val currentSettings = _uiState.value.settings
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    calendarControl = it.calendarControl.copy(
+                        isLoading = true,
+                        errorMessage = null
+                    )
+                )
+            }
+            if (forcePiRefresh) {
+                container.piApiClient.refreshPiCalendar(
+                    serverUrl = currentSettings.serverUrl,
+                    apiToken = currentSettings.apiToken
+                )
+            }
+            when (
+                val result = container.piApiClient.fetchCalendarSources(
+                    serverUrl = currentSettings.serverUrl,
+                    apiToken = currentSettings.apiToken
+                )
+            ) {
+                is CalendarSourcesResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            calendarControl = it.calendarControl.copy(
+                                calendars = result.calendars,
+                                isLoading = false,
+                                errorMessage = null,
+                                hasLoaded = true
+                            ),
+                            statusBanner = if (forcePiRefresh) "Calendars refreshed on Pi." else it.statusBanner
+                        )
+                    }
+                }
+                is CalendarSourcesResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            calendarControl = it.calendarControl.copy(
+                                isLoading = false,
+                                errorMessage = result.message,
+                                hasLoaded = true
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** Validates and registers a new Google / Outlook / iCal feed on the Raspberry Pi. */
+    fun addCalendar(label: String, url: String, onSuccess: () -> Unit = {}) {
+        val validationError = container.piApiClient.validateCalendarUrl(url)
+        if (validationError != null) {
+            _uiState.update {
+                it.copy(
+                    calendarControl = it.calendarControl.copy(errorMessage = validationError)
+                )
+            }
+            return
+        }
+        val currentSettings = _uiState.value.settings
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    calendarControl = it.calendarControl.copy(
+                        isSaving = true,
+                        errorMessage = null
+                    )
+                )
+            }
+            when (
+                val result = container.piApiClient.addCalendarSource(
+                    serverUrl = currentSettings.serverUrl,
+                    apiToken = currentSettings.apiToken,
+                    label = label,
+                    calendarUrl = url
+                )
+            ) {
+                is CalendarSourcesResult.Success -> {
+                    // Warm the Pi's calendar cache in the background so Button 4 shows events right away.
+                    container.piApiClient.refreshPiCalendar(
+                        serverUrl = currentSettings.serverUrl,
+                        apiToken = currentSettings.apiToken
+                    )
+                    _uiState.update {
+                        it.copy(
+                            calendarControl = it.calendarControl.copy(
+                                calendars = result.calendars,
+                                isSaving = false,
+                                errorMessage = null,
+                                hasLoaded = true
+                            ),
+                            statusBanner = "Calendar added to Raspberry Pi."
+                        )
+                    }
+                    onSuccess()
+                }
+                is CalendarSourcesResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            calendarControl = it.calendarControl.copy(
+                                isSaving = false,
+                                errorMessage = result.message
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** Removes a saved calendar feed from the Raspberry Pi by its short ID. */
+    fun removeCalendar(source: CalendarSource) {
+        val currentSettings = _uiState.value.settings
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    calendarControl = it.calendarControl.copy(
+                        deletingId = source.id,
+                        errorMessage = null
+                    )
+                )
+            }
+            when (
+                val result = container.piApiClient.deleteCalendarSource(
+                    serverUrl = currentSettings.serverUrl,
+                    apiToken = currentSettings.apiToken,
+                    sourceId = source.id
+                )
+            ) {
+                is CalendarSourcesResult.Success -> {
+                    container.piApiClient.refreshPiCalendar(
+                        serverUrl = currentSettings.serverUrl,
+                        apiToken = currentSettings.apiToken
+                    )
+                    _uiState.update {
+                        it.copy(
+                            calendarControl = it.calendarControl.copy(
+                                calendars = result.calendars,
+                                deletingId = null,
+                                errorMessage = null
+                            ),
+                            statusBanner = "Removed \"${source.label}\"."
+                        )
+                    }
+                }
+                is CalendarSourcesResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            calendarControl = it.calendarControl.copy(
+                                deletingId = null,
+                                errorMessage = result.message
+                            )
+                        )
+                    }
+                }
             }
         }
     }

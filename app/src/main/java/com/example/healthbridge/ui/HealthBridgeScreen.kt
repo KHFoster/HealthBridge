@@ -19,15 +19,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material.icons.outlined.NetworkCheck
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
@@ -77,6 +81,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.healthbridge.data.health.HealthConnectAvailability
 import com.example.healthbridge.data.health.PermissionStatus
+import com.example.healthbridge.data.model.CalendarSource
 import com.example.healthbridge.data.model.HealthSummary
 import com.example.healthbridge.data.model.MetricCategory
 import com.example.healthbridge.data.model.SyncResultSnapshot
@@ -93,12 +98,13 @@ import java.util.Locale
 /** Bottom navigation destinations for the HealthBridge companion app. */
 private enum class BridgeTab(val label: String, val icon: ImageVector) {
     BRIDGE("Bridge", Icons.Outlined.Sync),
+    CALENDARS("Calendars", Icons.Outlined.CalendarMonth),
     SETTINGS("Settings", Icons.Outlined.Settings)
 }
 
 /**
  * Root scaffold hosting the top app bar, snackbar feedback, bottom navigation bar, and the
- * two primary screens: **Bridge** (live status + metric preview) and **Settings**.
+ * three primary screens: **Bridge**, **Calendars**, and **Settings**.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -118,6 +124,9 @@ fun HealthBridgeScreen(
     onToggleUnmeteredWifi: (Boolean) -> Unit,
     onToggleMetric: (MetricCategory, Boolean) -> Unit,
     onSaveYearlyStepGoal: (Long) -> Unit,
+    onLoadCalendars: (Boolean) -> Unit,
+    onAddCalendar: (String, String, () -> Unit) -> Unit,
+    onRemoveCalendar: (CalendarSource) -> Unit,
     onDismissBanner: () -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(BridgeTab.BRIDGE) }
@@ -128,6 +137,12 @@ fun HealthBridgeScreen(
         if (message != null) {
             snackbarHostState.showSnackbar(message)
             onDismissBanner()
+        }
+    }
+
+    LaunchedEffect(selectedTab, uiState.settings.serverUrl) {
+        if (selectedTab == BridgeTab.CALENDARS) {
+            onLoadCalendars(false)
         }
     }
 
@@ -142,20 +157,30 @@ fun HealthBridgeScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "Samsung Health → Raspberry Pi",
+                            text = "Samsung Health & Calendars → Raspberry Pi",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 },
                 actions = {
-                    if (selectedTab == BridgeTab.BRIDGE) {
-                        IconButton(onClick = onRefresh) {
+                    when (selectedTab) {
+                        BridgeTab.BRIDGE -> IconButton(onClick = onRefresh) {
                             Icon(
                                 imageVector = Icons.Outlined.NetworkCheck,
                                 contentDescription = "Refresh status"
                             )
                         }
+                        BridgeTab.CALENDARS -> IconButton(
+                            onClick = { onLoadCalendars(true) },
+                            enabled = !uiState.calendarControl.isLoading
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = "Refresh calendars on Pi"
+                            )
+                        }
+                        BridgeTab.SETTINGS -> Unit
                     }
                 }
             )
@@ -185,6 +210,15 @@ fun HealthBridgeScreen(
                 onTestConnection = {
                     onTestConnection(uiState.settings.serverUrl, uiState.settings.apiToken)
                 },
+                onOpenSettings = { selectedTab = BridgeTab.SETTINGS }
+            )
+            BridgeTab.CALENDARS -> CalendarsContent(
+                uiState = uiState,
+                contentPadding = innerPadding,
+                onRefreshCalendars = { onLoadCalendars(true) },
+                onAddCalendar = onAddCalendar,
+                onRemoveCalendar = onRemoveCalendar,
+                onRequestLocalNetworkPermission = onRequestLocalNetworkPermission,
                 onOpenSettings = { selectedTab = BridgeTab.SETTINGS }
             )
 
@@ -1139,6 +1173,364 @@ private fun SettingsContent(
     }
 }
 
+/** Calendars tab allowing the user to list, add, and remove Google / Outlook / iCal feeds on the Pi. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CalendarsContent(
+    uiState: HealthBridgeUiState,
+    contentPadding: PaddingValues,
+    onRefreshCalendars: () -> Unit,
+    onAddCalendar: (String, String, () -> Unit) -> Unit,
+    onRemoveCalendar: (CalendarSource) -> Unit,
+    onRequestLocalNetworkPermission: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val state = uiState.calendarControl
+    var labelInput by rememberSaveable { mutableStateOf("") }
+    var urlInput by rememberSaveable { mutableStateOf("") }
+    val presetLabels = remember { listOf("Personal", "Work", "Outlook", "Family") }
+
+    LazyColumn(
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = contentPadding.calculateTopPadding() + 12.dp,
+            bottom = contentPadding.calculateBottomPadding() + 24.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        if (uiState.requiresLocalNetworkPermission && !uiState.localNetworkPermissionGranted) {
+            item {
+                ActionCard(
+                    icon = Icons.Outlined.WifiFind,
+                    title = "Local Network Access Needed",
+                    description = "Grant Local Network access so the app can manage calendars on your Raspberry Pi.",
+                    buttonLabel = "Allow Local Network",
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    onClick = onRequestLocalNetworkPermission
+                )
+            }
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Pi Calendar Feeds",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Shown on Button 4 (Today + 7-Day Week)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(
+                            onClick = onRefreshCalendars,
+                            enabled = !state.isLoading
+                        ) {
+                            if (state.isLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                            }
+                            Text("Refresh")
+                        }
+                    }
+
+                    AnimatedVisibility(visible = state.errorMessage != null) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.errorContainer
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = state.errorMessage.orEmpty(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    if (state.isLoading && !state.hasLoaded) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "Loading calendars from Raspberry Pi...",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else if (state.calendars.isEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "No calendars added yet",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = "Add a Google Calendar, Outlook / Microsoft 365, or iCloud iCal (.ics) link below.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    } else {
+                        state.calendars.forEachIndexed { index, source ->
+                            if (index > 0) HorizontalDivider()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CalendarMonth,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = source.label,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = source.provider,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.secondary
+                                    )
+                                    if (source.urlPreview.isNotBlank()) {
+                                        Text(
+                                            text = source.urlPreview,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                if (source.removable) {
+                                    val isDeleting = state.deletingId == source.id
+                                    IconButton(
+                                        onClick = { onRemoveCalendar(source) },
+                                        enabled = !isDeleting && !state.isSaving
+                                    ) {
+                                        if (isDeleting) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(18.dp),
+                                                strokeWidth = 2.dp
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Outlined.DeleteOutline,
+                                                contentDescription = "Remove ${source.label}",
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Text(
+                                        text = "Env",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = uiState.settings.serverUrl,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = onOpenSettings) {
+                            Text("Server")
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Add Calendar Feed",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Works with Google Calendar, Outlook / Microsoft 365, and Apple iCloud .ics links.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        presetLabels.forEach { preset ->
+                            FilterChip(
+                                selected = labelInput.equals(preset, ignoreCase = true),
+                                onClick = { labelInput = preset },
+                                label = { Text(preset) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = labelInput,
+                        onValueChange = { labelInput = it },
+                        label = { Text("Calendar Name (optional)") },
+                        placeholder = { Text("e.g., Personal or Work Outlook") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = urlInput,
+                        onValueChange = { urlInput = it },
+                        label = { Text("Secret iCal (.ics) URL") },
+                        placeholder = { Text("https://... or webcal://...") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = {
+                            onAddCalendar(labelInput, urlInput) {
+                                labelInput = ""
+                                urlInput = ""
+                            }
+                        },
+                        enabled = !state.isSaving && urlInput.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (state.isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Saving to Pi...")
+                        } else {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Add Calendar")
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Where to Copy Your .ics Link",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Google Calendar (web): Settings → Select calendar → Integrate calendar → copy \"Secret address in iCal format\".",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Outlook / Microsoft 365 (web): Settings → Calendar → Shared calendars → Publish a calendar → choose \"Can view all details\" → Publish → copy the ICS link.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** Formats a yearly step goal preset into a compact chip label (e.g., `3_650_000` -> `"3.65M"`). */
 private fun formatGoalChipLabel(goal: Long): String {
     val millions = goal / 1_000_000.0
@@ -1212,7 +1604,48 @@ private fun HealthBridgeDashboardPreview() {
             onToggleUnmeteredWifi = {},
             onToggleMetric = { _, _ -> },
             onSaveYearlyStepGoal = {},
+            onLoadCalendars = {},
+            onAddCalendar = { _, _, _ -> },
+            onRemoveCalendar = {},
             onDismissBanner = {}
+        )
+    }
+}
+
+/** Design-time Compose Preview rendering the Calendars tab with Google and Outlook feeds. */
+@Preview(showBackground = true)
+@Composable
+private fun CalendarsTabPreview() {
+    HealthBridgeTheme(darkTheme = true) {
+        CalendarsContent(
+            uiState = HealthBridgeUiState(
+                settings = SyncSettings(serverUrl = "http://192.168.1.127:8000/api/health"),
+                calendarControl = CalendarControlState(
+                    hasLoaded = true,
+                    calendars = listOf(
+                        CalendarSource(
+                            id = "112233445566",
+                            label = "Personal",
+                            provider = "Google Calendar",
+                            urlPreview = "https://calendar.google.com/…/basic.ics",
+                            removable = true
+                        ),
+                        CalendarSource(
+                            id = "aabbccddeeff",
+                            label = "Work Outlook",
+                            provider = "Outlook / Microsoft 365",
+                            urlPreview = "https://outlook.office365.com/…/calendar.ics",
+                            removable = true
+                        )
+                    )
+                )
+            ),
+            contentPadding = PaddingValues(0.dp),
+            onRefreshCalendars = {},
+            onAddCalendar = { _, _, _ -> },
+            onRemoveCalendar = {},
+            onRequestLocalNetworkPermission = {},
+            onOpenSettings = {}
         )
     }
 }

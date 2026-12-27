@@ -1,30 +1,211 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:pathData="M31,63.928c0,0 6.4,-11 12.1,-13.1c7.2,-2.6 26,-1.4 26,-1.4l38.1,38.1L107,108.928l-32,-1L31,63.928z">
+
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.85"
+        android:scaleY="0.85"
+        android:translateY="1.5">
+
+    <!-- Soft elevation shadow beneath the desk module chassis -->
+    <path
+        android:fillColor="#66000000"
+        android:pathData="M38,32.8H70A10,10 0,0 1,80 42.8V70.8A10,10 0,0 1,70 80.8H38A10,10 0,0 1,28 70.8V42.8A10,10 0,0 1,38 32.8Z" />
+
+    <!-- Rounded Calendar / Hardware Desk-Module Chassis -->
+    <path android:pathData="M38,31H70A10,10 0,0 1,80 41V69A10,10 0,0 1,70 79H38A10,10 0,0 1,28 69V41A10,10 0,0 1,38 31Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:endX="85.84757"
-                android:endY="92.4963"
-                android:startX="42.9492"
-                android:startY="49.59793"
+                android:endX="54"
+                android:endY="79"
+                android:startX="54"
+                android:startY="31"
                 android:type="linear">
                 <item
-                    android:color="#44000000"
+                    android:color="#FF221C1C"
                     android:offset="0.0" />
                 <item
-                    android:color="#00000000"
+                    android:color="#FF171313"
+                    android:offset="0.55" />
+                <item
+                    android:color="#FF120E0E"
                     android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
+
+    <!-- Subtle CF Burgundy glow behind the ECG heartbeat pulse -->
+    <path android:pathData="M38,32.5H70A8.5,8.5 0,0 1,78.5 41V69A8.5,8.5 0,0 1,70 77.5H38A8.5,8.5 0,0 1,29.5 69V41A8.5,8.5 0,0 1,38 32.5Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="52"
+                android:centerY="61"
+                android:gradientRadius="18"
+                android:type="radial">
+                <item
+                    android:color="#38C93B4B"
+                    android:offset="0.0" />
+                <item
+                    android:color="#00C93B4B"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Brushed Iridium Gold Metallic Chassis Bezel -->
     <path
-        android:fillColor="#FFFFFF"
-        android:fillType="nonZero"
-        android:pathData="M65.3,45.828l3.8,-6.6c0.2,-0.4 0.1,-0.9 -0.3,-1.1c-0.4,-0.2 -0.9,-0.1 -1.1,0.3l-3.9,6.7c-6.3,-2.8 -13.4,-2.8 -19.7,0l-3.9,-6.7c-0.2,-0.4 -0.7,-0.5 -1.1,-0.3C38.8,38.328 38.7,38.828 38.9,39.228l3.8,6.6C36.2,49.428 31.7,56.028 31,63.928h46C76.3,56.028 71.8,49.428 65.3,45.828zM43.4,57.328c-0.8,0 -1.5,-0.5 -1.8,-1.2c-0.3,-0.7 -0.1,-1.5 0.4,-2.1c0.5,-0.5 1.4,-0.7 2.1,-0.4c0.7,0.3 1.2,1 1.2,1.8C45.3,56.528 44.5,57.328 43.4,57.328L43.4,57.328zM64.6,57.328c-0.8,0 -1.5,-0.5 -1.8,-1.2s-0.1,-1.5 0.4,-2.1c0.5,-0.5 1.4,-0.7 2.1,-0.4c0.7,0.3 1.2,1 1.2,1.8C66.5,56.528 65.6,57.328 64.6,57.328L64.6,57.328z"
-        android:strokeWidth="1"
-        android:strokeColor="#00000000" />
+        android:fillColor="#00000000"
+        android:pathData="M38,31H70A10,10 0,0 1,80 41V69A10,10 0,0 1,70 79H38A10,10 0,0 1,28 69V41A10,10 0,0 1,38 31Z"
+        android:strokeWidth="2.5">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="80"
+                android:endY="79"
+                android:startX="28"
+                android:startY="31"
+                android:type="linear">
+                <item
+                    android:color="#FFE6D4C0"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFC8B097"
+                    android:offset="0.48" />
+                <item
+                    android:color="#FF8F7963"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Recessed dark collars where Calendar binding pins pierce the top bezel -->
+    <path
+        android:fillColor="#FF120E0E"
+        android:pathData="M42,27A3.5,3.5 0,0 1,45.5 30.5V32.3A3.5,3.5 0,0 1,42 35.8A3.5,3.5 0,0 1,38.5 32.3V30.5A3.5,3.5 0,0 1,42 27Z" />
+    <path
+        android:fillColor="#FF120E0E"
+        android:pathData="M66,27A3.5,3.5 0,0 1,69.5 30.5V32.3A3.5,3.5 0,0 1,66 35.8A3.5,3.5 0,0 1,62.5 32.3V30.5A3.5,3.5 0,0 1,66 27Z" />
+
+    <!-- Calendar Top Binding Pins (Iridium Gold) -->
+    <path android:pathData="M42,25.5A2.2,2.2 0,0 1,44.2 27.7V32.6A2.2,2.2 0,0 1,42 34.8A2.2,2.2 0,0 1,39.8 32.6V27.7A2.2,2.2 0,0 1,42 25.5Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="42"
+                android:endY="34.8"
+                android:startX="42"
+                android:startY="25.5"
+                android:type="linear">
+                <item
+                    android:color="#FFEADAC7"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFB39B84"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M66,25.5A2.2,2.2 0,0 1,68.2 27.7V32.6A2.2,2.2 0,0 1,66 34.8A2.2,2.2 0,0 1,63.8 32.6V27.7A2.2,2.2 0,0 1,66 25.5Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="66"
+                android:endY="34.8"
+                android:startX="66"
+                android:startY="25.5"
+                android:type="linear">
+                <item
+                    android:color="#FFEADAC7"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFB39B84"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Clock Chronometer Upper Arch (210 deg) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M41.93,53.74A12.5,12.5 0,1 1,66.07 53.74"
+        android:strokeColor="#FFC8B097"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.4" />
+
+    <!-- 12-o'clock Index Tick -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,39.2V41.4"
+        android:strokeColor="#FFD8C3AC"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.8" />
+
+    <!-- Clock Hands (10:10) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,50.5L48.6,46.8"
+        android:strokeColor="#FFF5F0EB"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.8" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,50.5L61.5,45.1"
+        android:strokeColor="#FFE5D3BF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.4" />
+
+    <!-- Clock Center Pivot Jewel (CF Burgundy) -->
+    <path
+        android:fillColor="#FFC93B4B"
+        android:pathData="M54,48.3A2.2,2.2 0,1 1,54 52.7A2.2,2.2 0,1 1,54 48.3Z" />
+
+    <!-- Health ECG Heartbeat Pulse (CF Burgundy) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M34.5,61.6L45.0,61.6L47.3,64.2L51.4,55.6L55.4,65.8L59.0,59.5L61.8,61.6L73.5,61.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.9">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="73.5"
+                android:endY="61.5"
+                android:startX="34.5"
+                android:startY="61.5"
+                android:type="linear">
+                <item
+                    android:color="#FFB52E3E"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFE04B5B"
+                    android:offset="0.45" />
+                <item
+                    android:color="#FFC93B4B"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Bottom 1+4 Front-Chin Keycaps / Calendar Weekday Strip -->
+    <!-- Key 1: CF Burgundy (PLA-CF 14200) -->
+    <path
+        android:fillColor="#FFC93B4B"
+        android:pathData="M35.9,70.6H39.3A1.4,1.4 0,0 1,40.7 72V73A1.4,1.4 0,0 1,39.3 74.4H35.9A1.4,1.4 0,0 1,34.5 73V72A1.4,1.4 0,0 1,35.9 70.6Z" />
+    <!-- Keys 2–5: Iridium Gold Metallic (PLA Metal 13400) -->
+    <path
+        android:fillColor="#FFC8B097"
+        android:pathData="M44.1,70.6H47.5A1.4,1.4 0,0 1,48.9 72V73A1.4,1.4 0,0 1,47.5 74.4H44.1A1.4,1.4 0,0 1,42.7 73V72A1.4,1.4 0,0 1,44.1 70.6Z" />
+    <path
+        android:fillColor="#FFC8B097"
+        android:pathData="M52.3,70.6H55.7A1.4,1.4 0,0 1,57.1 72V73A1.4,1.4 0,0 1,55.7 74.4H52.3A1.4,1.4 0,0 1,50.9 73V72A1.4,1.4 0,0 1,52.3 70.6Z" />
+    <path
+        android:fillColor="#FFC8B097"
+        android:pathData="M60.5,70.6H63.9A1.4,1.4 0,0 1,65.3 72V73A1.4,1.4 0,0 1,63.9 74.4H60.5A1.4,1.4 0,0 1,59.1 73V72A1.4,1.4 0,0 1,60.5 70.6Z" />
+    <path
+        android:fillColor="#FFC8B097"
+        android:pathData="M68.7,70.6H72.1A1.4,1.4 0,0 1,73.5 72V73A1.4,1.4 0,0 1,72.1 74.4H68.7A1.4,1.4 0,0 1,67.3 73V72A1.4,1.4 0,0 1,68.7 70.6Z" />
+    </group>
 </vector>
