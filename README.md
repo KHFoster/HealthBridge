@@ -15,7 +15,9 @@ Samsung Health ──► Health Connect ──► HealthBridge (Android 17)
 
 ---
 
-## Previews & Enclosure Concepts
+## Previews & Enclosure Design
+
+Palette: **PLA Matte Charcoal (`11101`)** housing with **CF Burgundy Red (`PLA-CF 14200`)** and **Iridium Gold Metallic (`PLA Metal 13400`)** accents matched across the Android app, Raspberry Pi dashboard, and 5-key desk enclosure.
 
 ### Android App (Jetpack Compose)
 | Light Mode | Dark Mode |
@@ -23,26 +25,18 @@ Samsung Health ──► Health Connect ──► HealthBridge (Android 17)
 | <img src="docs/images/android-bridge-light.png" alt="HealthBridge Android Dashboard Light Mode" width="280" /> | <img src="docs/images/android-bridge-dark.png" alt="HealthBridge Android Dashboard Dark Mode" width="280" /> |
 
 ### Raspberry Pi 3 Dashboard — JRP7002 (`1024×600`)
-**Teal / Slate (live default with hourly steps):**
+**Health Dashboard (Button 3 — CF Burgundy & Iridium Gold):**
 
-![HealthBridge JRP7002 Dashboard Teal Theme](docs/images/dashboard-jrp7002-teal.png)
+![HealthBridge JRP7002 Health Dashboard](docs/images/dashboard-jrp7002-burgundy-gold.png)
 
-**Purple / Green Theme Concept:**
+| Clock Face (Button 2) | Calendar — Today & Week (Button 4) |
+| :---: | :---: |
+| <img src="docs/images/dashboard-jrp7002-clock.png" alt="HealthBridge Clock Face View" width="420" /> | <img src="docs/images/dashboard-jrp7002-calendar.png" alt="HealthBridge Calendar View" width="420" /> |
 
-![HealthBridge JRP7002 Dashboard Purple and Green Theme](docs/images/dashboard-jrp7002-purple-green.png)
+### All-in-One 3D-Printable Enclosure
+Front-chin 5-key enclosure concept in **PLA Matte Charcoal** with **1× CF Burgundy** (`SW1` — Screen On/Off) and **4× Iridium Gold** (`SW2`–`SW5`) Cherry MX keycaps housing the Raspberry Pi 3 and JRP7002 7" display:
 
-### All-in-One 3D-Printable Enclosure Concepts
-Front 3/4 view + open-back mounting view showing the Raspberry Pi 3 bay, brass standoffs, passive cooling vents, and internal HDMI jumper:
-
-![All-in-One Raspberry Pi 3 and JRP7002 Enclosure Concept](docs/images/enclosure-concept.jpg)
-
-Planned expansion with **3 MX-style mechanical switches & keycaps** (wire directly to Pi 3 GPIO pins + `GND` using internal pull-ups):
-
-![Three Mechanical Switch Placement Options](docs/images/enclosure-switch-options.jpg)
-
-- **Top Edge:** Smallest footprint; keep switches forward of the top cooling vents.
-- **Front Chin:** Most stable/ergonomic to press straight down into the desk; adds ~25–30 mm depth.
-- **Right Side:** Instrument-panel feel next to the screen; adds ~25–30 mm width.
+![All-in-One Raspberry Pi 3 and JRP7002 Enclosure — CF Burgundy and Iridium Gold](docs/images/enclosure-concept.jpg)
 
 ---
 
@@ -88,14 +82,12 @@ Parts list for building the all-in-one **Raspberry Pi 3 + JRP7002 7" display** d
 
 ![5x Cherry MX Switch Wiring Diagram to Raspberry Pi 3](docs/images/switch-wiring-diagram.png)
 
-### SolidWorks Reference Specs & Cutout Drawing
+### SolidWorks Reference Specs
 - **JRP7002 (`MPI7002`) mounting holes:** `156.90 mm (H) × 114.96 mm (V)` center-to-center, **`4× Ø3.00 mm`** (`M3` or `M2.5` if plating runs tight)
-- **Raspberry Pi 3 mounting holes:** `M2.5` (`Ø2.75 mm`)
-- **Cherry MX keycap fit:** adjust `X-Y hole compensation` (`-0.05 mm` to `-0.10 mm`) in Bambu Studio if stems feel loose
+- **Raspberry Pi 3 mounting holes:** `M2.5` (`Ø2.75 mm`), `58.0 × 49.0 mm` pitch
+- **Cherry MX cutout & keycap fit:** `14.00 × 14.00 mm` cutout, `1.50 mm` snap-in lip, `19.05 mm` (1u) spacing; adjust `X-Y hole compensation` (`-0.05 mm` to `-0.10 mm`) in Bambu Studio if stems feel loose
 
-![Cherry MX Switch Plate Cutout Specification](docs/images/mx-plate-cutout-drawing.png)
-
-Editable SVG/HTML sources for the diagrams and alternate purple/green dashboard theme are saved in [`docs/source/`](docs/source/).
+Editable SVG/HTML sources for the diagrams are saved in [`docs/source/`](docs/source/).
 
 ---
 
@@ -159,11 +151,13 @@ Open `http://raspberrypi.local:8000/` in a browser, or launch Chromium in kiosk 
 
 | Method & Path | Auth | Purpose |
 |---|---|---|
-| `GET /` | None | `1024×600` non-touch web dashboard |
+| `GET /` | None | `1024×600` non-touch multi-view web dashboard |
 | `POST /api/health` | Bearer token (if set) | Ingest JSON payload (`schemaVersion: 1`) from Android app |
 | `GET /api/health` | Bearer token (if set) | Connectivity check + latest snapshot (used by app's **Test** button) |
 | `GET /api/health/latest` | None | Latest stored payload for the dashboard |
 | `GET /api/health/history?limit=24` | None | Recent summary snapshots |
+| `GET /api/calendar` | None | Merged Today + 7-day events from configured `.ics` feeds (`?refresh=1`, `?demo=1`) |
+| `GET / POST / DELETE /api/calendar/sources` | Bearer token (if set) | List, add, or remove Google / Outlook / iCloud `.ics` feeds from the Android app |
 | `GET /healthz` | None | Lightweight server health probe |
 
 ---
