@@ -11,40 +11,64 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
-    primary = TealPrimaryDark,
-    onPrimary = TealOnPrimaryDark,
-    primaryContainer = TealPrimaryContainerDark,
-    onPrimaryContainer = TealOnPrimaryContainerDark,
-    secondary = SlateSecondaryDark,
-    onSecondary = SlateOnSecondaryDark,
-    secondaryContainer = SlateSecondaryContainerDark,
-    onSecondaryContainer = SlateOnSecondaryContainerDark,
-    tertiary = RaspberryTertiaryDark,
-    onTertiary = RaspberryOnTertiaryDark,
-    tertiaryContainer = RaspberryTertiaryContainerDark,
-    onTertiaryContainer = RaspberryOnTertiaryContainerDark
+    primary = BurgundyPrimaryDark,
+    onPrimary = BurgundyOnPrimaryDark,
+    primaryContainer = BurgundyPrimaryContainerDark,
+    onPrimaryContainer = BurgundyOnPrimaryContainerDark,
+    secondary = IridiumSecondaryDark,
+    onSecondary = IridiumOnSecondaryDark,
+    secondaryContainer = IridiumSecondaryContainerDark,
+    onSecondaryContainer = IridiumOnSecondaryContainerDark,
+    tertiary = IridiumTertiaryDark,
+    onTertiary = IridiumOnTertiaryDark,
+    tertiaryContainer = IridiumTertiaryContainerDark,
+    onTertiaryContainer = IridiumOnTertiaryContainerDark,
+    background = ObsidianBackgroundDark,
+    onBackground = WarmWhiteOnSurfaceDark,
+    surface = ObsidianBackgroundDark,
+    onSurface = WarmWhiteOnSurfaceDark,
+    surfaceVariant = CarbonSurfaceHighDark,
+    onSurfaceVariant = WarmStoneOnSurfaceVariantDark,
+    surfaceContainerLowest = ObsidianBackgroundDark,
+    surfaceContainerLow = CarbonSurfaceLowDark,
+    surfaceContainer = CarbonSurfaceDark,
+    surfaceContainerHigh = CarbonSurfaceHighDark,
+    surfaceContainerHighest = BronzeOutlineVariantDark,
+    outline = BronzeOutlineDark,
+    outlineVariant = BronzeOutlineVariantDark
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = TealPrimaryLight,
-    onPrimary = TealOnPrimaryLight,
-    primaryContainer = TealPrimaryContainerLight,
-    onPrimaryContainer = TealOnPrimaryContainerLight,
-    secondary = SlateSecondaryLight,
-    onSecondary = SlateOnSecondaryLight,
-    secondaryContainer = SlateSecondaryContainerLight,
-    onSecondaryContainer = SlateOnSecondaryContainerLight,
-    tertiary = RaspberryTertiaryLight,
-    onTertiary = RaspberryOnTertiaryLight,
-    tertiaryContainer = RaspberryTertiaryContainerLight,
-    onTertiaryContainer = RaspberryOnTertiaryContainerLight
+    primary = BurgundyPrimaryLight,
+    onPrimary = BurgundyOnPrimaryLight,
+    primaryContainer = BurgundyPrimaryContainerLight,
+    onPrimaryContainer = BurgundyOnPrimaryContainerLight,
+    secondary = IridiumSecondaryLight,
+    onSecondary = IridiumOnSecondaryLight,
+    secondaryContainer = IridiumSecondaryContainerLight,
+    onSecondaryContainer = IridiumOnSecondaryContainerLight,
+    tertiary = BronzeTertiaryLight,
+    onTertiary = BronzeOnTertiaryLight,
+    tertiaryContainer = BronzeTertiaryContainerLight,
+    onTertiaryContainer = BronzeOnTertiaryContainerLight,
+    background = AlabasterBackgroundLight,
+    onBackground = CharcoalOnSurfaceLight,
+    surface = AlabasterBackgroundLight,
+    onSurface = CharcoalOnSurfaceLight,
+    surfaceVariant = AlabasterSurfaceHighLight,
+    onSurfaceVariant = StoneOnSurfaceVariantLight,
+    surfaceContainerLow = AlabasterSurfaceLowLight,
+    surfaceContainer = AlabasterSurfaceLight,
+    surfaceContainerHigh = AlabasterSurfaceHighLight,
+    outline = StoneOutlineLight,
+    outlineVariant = StoneOutlineVariantLight
 )
 
 /**
  * Root Material 3 theme for HealthBridge.
  *
- * Defaults to the custom Teal/Slate/Raspberry brand palette (`dynamicColor = false`) so the
- * Android companion app visually matches the Raspberry Pi dashboard theme.
+ * Defaults to the custom CF Burgundy & Iridium Gold brand palette (`dynamicColor = false`) so the
+ * Android companion app visually matches the 4B Raspberry Pi matte charcoal dashboard theme.
  */
 @Composable
 fun HealthBridgeTheme(

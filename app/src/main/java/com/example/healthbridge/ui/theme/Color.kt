@@ -2,38 +2,56 @@ package com.example.healthbridge.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Light color scheme palette — Teal primary (Health), Slate secondary, Raspberry tertiary (Pi)
-val TealPrimaryLight = Color(0xFF006A60)
-val TealOnPrimaryLight = Color(0xFFFFFFFF)
-val TealPrimaryContainerLight = Color(0xFF9DF2E3)
-val TealOnPrimaryContainerLight = Color(0xFF00201C)
+// Light color scheme — CF Burgundy (PLA-CF 14200) primary, Iridium Gold (PLA Metal 13400) secondary
+val BurgundyPrimaryLight = Color(0xFF8E2432)
+val BurgundyOnPrimaryLight = Color(0xFFFFFFFF)
+val BurgundyPrimaryContainerLight = Color(0xFFF3DFE2)
+val BurgundyOnPrimaryContainerLight = Color(0xFF3A0A12)
 
-val SlateSecondaryLight = Color(0xFF4A635E)
-val SlateOnSecondaryLight = Color(0xFFFFFFFF)
-val SlateSecondaryContainerLight = Color(0xFFCCE8E1)
-val SlateOnSecondaryContainerLight = Color(0xFF05201B)
+val IridiumSecondaryLight = Color(0xFF7D6752)
+val IridiumOnSecondaryLight = Color(0xFFFFFFFF)
+val IridiumSecondaryContainerLight = Color(0xFFEBE0D4)
+val IridiumOnSecondaryContainerLight = Color(0xFF2C2117)
 
-val RaspberryTertiaryLight = Color(0xFF9E3F5E)
-val RaspberryOnTertiaryLight = Color(0xFFFFFFFF)
-val RaspberryTertiaryContainerLight = Color(0xFFFFD9E2)
-val RaspberryOnTertiaryContainerLight = Color(0xFF3E001D)
+val BronzeTertiaryLight = Color(0xFF5D4E46)
+val BronzeOnTertiaryLight = Color(0xFFFFFFFF)
+val BronzeTertiaryContainerLight = Color(0xFFE8DFDA)
+val BronzeOnTertiaryContainerLight = Color(0xFF231B17)
 
-// Dark color scheme palette
-val TealPrimaryDark = Color(0xFF81D5C7)
-val TealOnPrimaryDark = Color(0xFF003731)
-val TealPrimaryContainerDark = Color(0xFF005048)
-val TealOnPrimaryContainerDark = Color(0xFF9DF2E3)
+val AlabasterBackgroundLight = Color(0xFFFAF7F4)
+val AlabasterSurfaceLowLight = Color(0xFFF3EEE9)
+val AlabasterSurfaceLight = Color(0xFFEDE6DF)
+val AlabasterSurfaceHighLight = Color(0xFFE6DDD5)
+val CharcoalOnSurfaceLight = Color(0xFF1D1817)
+val StoneOnSurfaceVariantLight = Color(0xFF5C524E)
+val StoneOutlineLight = Color(0xFF8C7F79)
+val StoneOutlineVariantLight = Color(0xFFD8CEC7)
 
-val SlateSecondaryDark = Color(0xFFB1CCC5)
-val SlateOnSecondaryDark = Color(0xFF1C3530)
-val SlateSecondaryContainerDark = Color(0xFF334B46)
-val SlateOnSecondaryContainerDark = Color(0xFFCCE8E1)
+// Dark color scheme — Matches the 4B Raspberry Pi matte charcoal + CF Burgundy + Iridium Gold dashboard
+val BurgundyPrimaryDark = Color(0xFFC93B4B)
+val BurgundyOnPrimaryDark = Color(0xFFFFFFFF)
+val BurgundyPrimaryContainerDark = Color(0xFF2A181B)
+val BurgundyOnPrimaryContainerDark = Color(0xFFF5ECE6)
 
-val RaspberryTertiaryDark = Color(0xFFFFB0C8)
-val RaspberryOnTertiaryDark = Color(0xFF621130)
-val RaspberryTertiaryContainerDark = Color(0xFF802746)
-val RaspberryOnTertiaryContainerDark = Color(0xFFFFD9E2)
+val IridiumSecondaryDark = Color(0xFFC8B097)
+val IridiumOnSecondaryDark = Color(0xFF231A12)
+val IridiumSecondaryContainerDark = Color(0xFF332A22)
+val IridiumOnSecondaryContainerDark = Color(0xFFE6D5C3)
 
-// Semantic status accents used on sync badges and warning banners
-val StatusSuccess = Color(0xFF1E8E5A)
-val StatusWarning = Color(0xFFD97706)
+val IridiumTertiaryDark = Color(0xFFD8C3AC)
+val IridiumOnTertiaryDark = Color(0xFF261D14)
+val IridiumTertiaryContainerDark = Color(0xFF3B3026)
+val IridiumOnTertiaryContainerDark = Color(0xFFF2E6D8)
+
+val ObsidianBackgroundDark = Color(0xFF0C0A0A)
+val CarbonSurfaceLowDark = Color(0xFF151212)
+val CarbonSurfaceDark = Color(0xFF1B1717)
+val CarbonSurfaceHighDark = Color(0xFF231D1D)
+val WarmWhiteOnSurfaceDark = Color(0xFFF5F0EB)
+val WarmStoneOnSurfaceVariantDark = Color(0xFFA69C95)
+val BronzeOutlineDark = Color(0xFF4A3F3D)
+val BronzeOutlineVariantDark = Color(0xFF2E2625)
+
+// Semantic status accents harmonized with the CF Burgundy & Iridium Gold palette
+val StatusSuccess = Color(0xFF4CAF7D)
+val StatusWarning = Color(0xFFD9A45B)

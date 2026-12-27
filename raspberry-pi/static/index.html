@@ -10,24 +10,24 @@
   <meta name="viewport" content="width=1024, initial-scale=1.0" />
   <title>HealthBridge Dashboard</title>
   <!-- Inline SVG heart favicon so the dashboard has zero external network dependencies -->
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23132020'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='%234dd8c2'%3E%E2%99%A5%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23181314'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='%23c93b4b'%3E%E2%99%A5%3C/text%3E%3C/svg%3E" />
   <style>
-    /* Theme tokens: dark slate background with teal health accent and semantic chart colors */
+    /* Theme tokens: CF Burgundy (PLA-CF 14200) & Iridium Gold (PLA Metal 13400) on Matte Charcoal */
     :root {
-      --bg: #0a1212;
-      --surface: #121f1f;
-      --surface-alt: #182828;
-      --border: #233a39;
-      --text: #eef7f5;
-      --muted: #93b3ae;
-      --accent: #4dd8c2;
-      --accent-dim: rgba(77, 216, 194, 0.16);
-      --pink: #f48fb1;
-      --amber: #f5b951;
-      --blue: #64b5f6;
-      --purple: #b39ddb;
-      --green: #3ddc97;
-      --danger: #f27474;
+      --bg: #0c0a0a;
+      --surface: #151212;
+      --surface-alt: #1e1919;
+      --border: #2e2625;
+      --text: #f5f0eb;
+      --muted: #a69c95;
+      --accent: #c8b097;
+      --accent-strong: #d8c3ac;
+      --accent-dim: rgba(200, 176, 151, 0.16);
+      --burgundy: #c93b4b;
+      --burgundy-dim: rgba(201, 59, 75, 0.16);
+      --burgundy-border: rgba(201, 59, 75, 0.42);
+      --amber: #d9a45b;
+      --danger: #e05a68;
       --radius: 12px;
     }
 
@@ -37,7 +37,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: radial-gradient(circle at top right, #122a29 0%, var(--bg) 56%);
+      background: radial-gradient(circle at top right, #231517 0%, var(--bg) 58%);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif;
       line-height: 1.25;
@@ -77,11 +77,11 @@
       width: 30px;
       height: 30px;
       border-radius: 9px;
-      background: var(--accent-dim);
-      border: 1px solid rgba(77, 216, 194, 0.35);
+      background: var(--burgundy-dim);
+      border: 1px solid var(--burgundy-border);
       display: grid;
       place-items: center;
-      color: var(--accent);
+      color: var(--burgundy);
       font-size: 15px;
       flex-shrink: 0;
     }
@@ -142,7 +142,7 @@
       border-radius: 50%;
       background: var(--muted);
     }
-    .dot.live { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.live { background: var(--burgundy); box-shadow: 0 0 8px var(--burgundy); }
     .dot.stale { background: var(--amber); }
     .dot.error { background: var(--danger); }
 
@@ -317,7 +317,7 @@
     .ytd-pct {
       font-size: 0.85rem;
       font-weight: 700;
-      color: var(--accent);
+      color: var(--burgundy);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
@@ -336,7 +336,7 @@
       height: 100%;
       width: 0%;
       border-radius: 999px;
-      background: linear-gradient(90deg, var(--accent) 0%, var(--green) 100%);
+      background: linear-gradient(90deg, #a68d75 0%, var(--accent-strong) 100%);
       transition: width 0.4s ease;
     }
 
@@ -562,14 +562,14 @@
 
     // Color mapping for Health Connect sleep stage enum strings rendered in the stacked bar.
     const STAGE_COLORS = {
-      DEEP: "#3b82f6",
-      LIGHT: "#64b5f6",
-      REM: "#b39ddb",
-      SLEEPING: "#4dd8c2",
-      AWAKE: "#f5b951",
-      AWAKE_IN_BED: "#f5b951",
-      OUT_OF_BED: "#f27474",
-      UNKNOWN: "#5f7a77"
+      DEEP: "#b53342",
+      LIGHT: "#c8b097",
+      REM: "#7d2430",
+      SLEEPING: "#c8b097",
+      AWAKE: "#efe6dc",
+      AWAKE_IN_BED: "#efe6dc",
+      OUT_OF_BED: "#e05a68",
+      UNKNOWN: "#594f4c"
     };
 
     const $ = (id) => document.getElementById(id);
@@ -637,7 +637,7 @@
         t.setAttribute("x", W / 2);
         t.setAttribute("y", H / 2);
         t.setAttribute("text-anchor", "middle");
-        t.setAttribute("fill", "#93b3ae");
+        t.setAttribute("fill", "#a69c95");
         t.setAttribute("font-size", "12");
         t.textContent = "No heart rate samples yet";
         svgEl.appendChild(t);
@@ -660,7 +660,7 @@
         line.setAttribute("x2", W - padR);
         line.setAttribute("y1", y);
         line.setAttribute("y2", y);
-        line.setAttribute("stroke", "#233a39");
+        line.setAttribute("stroke", "#2e2625");
         line.setAttribute("stroke-dasharray", "3 4");
         svgEl.appendChild(line);
 
@@ -668,7 +668,7 @@
         lbl.setAttribute("x", padL - 6);
         lbl.setAttribute("y", y + 3.5);
         lbl.setAttribute("text-anchor", "end");
-        lbl.setAttribute("fill", "#93b3ae");
+        lbl.setAttribute("fill", "#a69c95");
         lbl.setAttribute("font-size", "10");
         lbl.textContent = `${Math.round(val)}`;
         svgEl.appendChild(lbl);
@@ -683,7 +683,7 @@
         `${xFor(0).toFixed(1)},${baseline} ${coords.join(" ")} ${xFor(points.length - 1).toFixed(1)},${baseline}`
       );
       area.setAttribute("fill", color);
-      area.setAttribute("fill-opacity", "0.16");
+      area.setAttribute("fill-opacity", "0.18");
       svgEl.appendChild(area);
 
       const poly = document.createElementNS(ns, "polyline");
@@ -698,7 +698,7 @@
       const firstLbl = document.createElementNS(ns, "text");
       firstLbl.setAttribute("x", padL);
       firstLbl.setAttribute("y", H - 5);
-      firstLbl.setAttribute("fill", "#93b3ae");
+      firstLbl.setAttribute("fill", "#a69c95");
       firstLbl.setAttribute("font-size", "10");
       firstLbl.textContent = points[0].label;
       svgEl.appendChild(firstLbl);
@@ -708,7 +708,7 @@
         lastLbl.setAttribute("x", W - padR);
         lastLbl.setAttribute("y", H - 5);
         lastLbl.setAttribute("text-anchor", "end");
-        lastLbl.setAttribute("fill", "#93b3ae");
+        lastLbl.setAttribute("fill", "#a69c95");
         lastLbl.setAttribute("font-size", "10");
         lastLbl.textContent = `${points[points.length - 1].label} (${Math.round(points[points.length - 1].y)} ${unit})`;
         svgEl.appendChild(lastLbl);
@@ -726,7 +726,7 @@
         t.setAttribute("x", W / 2);
         t.setAttribute("y", H / 2);
         t.setAttribute("text-anchor", "middle");
-        t.setAttribute("fill", "#93b3ae");
+        t.setAttribute("fill", "#a69c95");
         t.setAttribute("font-size", "12");
         t.textContent = "No hourly step data yet";
         svgEl.appendChild(t);
@@ -746,7 +746,7 @@
         line.setAttribute("x2", W - padR);
         line.setAttribute("y1", y);
         line.setAttribute("y2", y);
-        line.setAttribute("stroke", "#233a39");
+        line.setAttribute("stroke", "#2e2625");
         line.setAttribute("stroke-dasharray", "3 4");
         svgEl.appendChild(line);
 
@@ -754,7 +754,7 @@
         lbl.setAttribute("x", padL - 6);
         lbl.setAttribute("y", y + 3.5);
         lbl.setAttribute("text-anchor", "end");
-        lbl.setAttribute("fill", "#93b3ae");
+        lbl.setAttribute("fill", "#a69c95");
         lbl.setAttribute("font-size", "10");
         lbl.textContent = val >= 1000 ? `${(val / 1000).toFixed(1)}k` : `${Math.round(val)}`;
         svgEl.appendChild(lbl);
@@ -778,7 +778,7 @@
       const firstLbl = document.createElementNS(ns, "text");
       firstLbl.setAttribute("x", padL);
       firstLbl.setAttribute("y", H - 5);
-      firstLbl.setAttribute("fill", "#93b3ae");
+      firstLbl.setAttribute("fill", "#a69c95");
       firstLbl.setAttribute("font-size", "10");
       firstLbl.textContent = bars[0].label;
       svgEl.appendChild(firstLbl);
@@ -790,7 +790,7 @@
         midLbl.setAttribute("x", midX.toFixed(1));
         midLbl.setAttribute("y", H - 5);
         midLbl.setAttribute("text-anchor", "middle");
-        midLbl.setAttribute("fill", "#93b3ae");
+        midLbl.setAttribute("fill", "#a69c95");
         midLbl.setAttribute("font-size", "10");
         midLbl.textContent = bars[midIdx].label;
         svgEl.appendChild(midLbl);
@@ -801,7 +801,7 @@
         lastLbl.setAttribute("x", W - padR);
         lastLbl.setAttribute("y", H - 5);
         lastLbl.setAttribute("text-anchor", "end");
-        lastLbl.setAttribute("fill", "#93b3ae");
+        lastLbl.setAttribute("fill", "#a69c95");
         lastLbl.setAttribute("font-size", "10");
         lastLbl.textContent = bars[bars.length - 1].label;
         svgEl.appendChild(lastLbl);
@@ -1064,11 +1064,11 @@
             label: new Date(pt.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
           }));
         $("hrRangeLabel").textContent = rawHr.length ? `${rawHr.length} samples` : "No samples";
-        drawLineChart($("hrChart"), hrPoints, "#f48fb1", "bpm");
+        drawLineChart($("hrChart"), hrPoints, "#c93b4b", "bpm");
 
         const { bars: stepBars, dayLabel: stepsLabel } = buildHourlyStepBars(payload.steps || []);
         $("stepsRangeLabel").textContent = stepsLabel;
-        drawBarChart($("stepsChart"), stepBars, "#4dd8c2");
+        drawBarChart($("stepsChart"), stepBars, "#c8b097");
 
         renderSleepStages(payload.sleep || []);
         renderAccumulatedSteps(s);

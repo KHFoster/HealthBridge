@@ -1,4 +1,8 @@
 <!DOCTYPE html>
+<!--
+  Simplified 5x Cherry MX Switch Wiring Diagram for Raspberry Pi 3 (Model B / B+)
+  Shows wire routing directly onto the physical 40-pin GPIO header in top-down PCB view.
+-->
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
@@ -6,225 +10,377 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     width: 1280px;
-    height: 760px;
+    height: 840px;
     overflow: hidden;
     background: #0b1114;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     color: #eef5f4;
   }
-  svg { width: 1280px; height: 760px; display: block; }
+  svg { width: 1280px; height: 840px; display: block; }
 </style>
 </head>
 <body>
-<svg viewBox="0 0 1280 760" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 1280 840" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <radialGradient id="bgGlow" cx="72%" cy="30%" r="70%">
-      <stop offset="0%" stop-color="#172430"/>
-      <stop offset="55%" stop-color="#0d1519"/>
+    <radialGradient id="bgGlow" cx="50%" cy="42%" r="72%">
+      <stop offset="0%" stop-color="#15232b"/>
+      <stop offset="60%" stop-color="#0d1519"/>
       <stop offset="100%" stop-color="#090e11"/>
     </radialGradient>
+    <linearGradient id="pcbGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#145838"/>
+      <stop offset="100%" stop-color="#0d3d26"/>
+    </linearGradient>
+    <linearGradient id="metalGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#c4ced4"/>
+      <stop offset="50%" stop-color="#9aa7af"/>
+      <stop offset="100%" stop-color="#7c8a93"/>
+    </linearGradient>
   </defs>
 
-  <rect width="1280" height="760" fill="url(#bgGlow)"/>
+  <rect width="1280" height="840" fill="url(#bgGlow)"/>
 
   <!-- Header -->
-  <text x="48" y="54" font-size="28" font-weight="700" fill="#f1f7f6" letter-spacing="-0.4">HealthBridge — 5× Cherry MX Switch Wiring Diagram</text>
-  <text x="48" y="80" font-size="14" fill="#93aeb3">Raspberry Pi 3 (Model B / B+) • Internal Pull-Up Resistors (3.3V, Active-LOW) • Harwin M20-1070500 (2×5 Housing on Pins 11–20)</text>
-  <line x1="48" y1="98" x2="1232" y2="98" stroke="#22353d" stroke-width="1.5"/>
+  <text x="56" y="48" font-size="26" font-weight="700" fill="#f1f7f6" letter-spacing="-0.4">5× Cherry MX Switches → Raspberry Pi 3 GPIO</text>
+  <text x="56" y="72" font-size="13.5" fill="#93aeb3">Active-LOW using Pi internal pull-ups (no resistors needed) • Single 2×5 housing (Harwin M20-1070500) on Pins 11–20</text>
+  <line x1="56" y1="88" x2="1224" y2="88" stroke="#22353d" stroke-width="1.5"/>
 
-  <!-- Panel labels -->
-  <text x="160" y="130" font-size="13" font-weight="700" fill="#93aeb3" text-anchor="middle" letter-spacing="1.4">CHERRY MX SWITCHES (SPST-NO)</text>
-  <text x="160" y="148" font-size="11.5" fill="#6f8b92" text-anchor="middle">Non-polarized • Either pin can be Signal or GND</text>
+  <!-- ================= RASPBERRY PI 3 MODEL B / B+ (TOP VIEW) ================= -->
+  <g id="piBoard">
+    <!-- Micro-SD card outline on underside (left edge) -->
+    <rect x="136" y="518" width="44" height="84" rx="4" fill="#182328" stroke="#47636e" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="150" y="560" font-size="9.5" font-weight="600" fill="#7a98a2" text-anchor="middle" transform="rotate(-90 150 560)">microSD (bottom)</text>
 
-  <text x="952" y="130" font-size="13" font-weight="700" fill="#93aeb3" text-anchor="middle" letter-spacing="1.4">RASPBERRY PI 3 — 40-PIN HEADER (PINS 1–20 SHOWN)</text>
-  <text x="952" y="148" font-size="11.5" fill="#6f8b92" text-anchor="middle">Top view • USB/Ethernet toward bottom</text>
+    <!-- Main green PCB (85mm x 56mm top-down proportions) -->
+    <rect x="168" y="346" width="936" height="426" rx="18" fill="url(#pcbGrad)" stroke="#2c8c5e" stroke-width="2.2"/>
 
-  <!-- Switches -->
-  <g id="switches"></g>
+    <!-- Subtle silkscreen outline & board title -->
+    <text x="218" y="656" font-size="18" font-weight="700" fill="rgba(220,245,232,0.78)" letter-spacing="0.4">Raspberry Pi 3 Model B / B+</text>
+    <text x="218" y="676" font-size="11.5" fill="rgba(182,222,202,0.65)">Top View • Pin 1 (square) on left inner row • Avoid 5V pins (2 &amp; 4)</text>
 
-  <!-- Common GND Daisy Chain Bus -->
-  <path d="M 212 225 L 265 225 L 265 569 L 212 569" fill="none" stroke="#b5c7d0" stroke-width="3" stroke-linejoin="round"/>
-  <line x1="212" y1="311" x2="265" y2="311" stroke="#b5c7d0" stroke-width="3"/>
-  <line x1="212" y1="397" x2="265" y2="397" stroke="#b5c7d0" stroke-width="3"/>
-  <line x1="212" y1="483" x2="265" y2="483" stroke="#b5c7d0" stroke-width="3"/>
-  <circle cx="265" cy="311" r="4.5" fill="#dce7ec"/>
-  <circle cx="265" cy="397" r="4.5" fill="#dce7ec"/>
-  <circle cx="265" cy="483" r="4.5" fill="#dce7ec"/>
+    <!-- 4× M2.5 mounting holes (gold pads) -->
+    <g fill="#0b1114" stroke="#d4aa4c" stroke-width="4">
+      <circle cx="200" cy="378" r="10"/>
+      <circle cx="200" cy="740" r="10"/>
+      <circle cx="888" cy="378" r="10"/>
+      <circle cx="888" cy="740" r="10"/>
+    </g>
 
-  <!-- Wires -->
-  <g id="wires"></g>
+    <!-- DSI Display connector (left edge) -->
+    <rect x="184" y="492" width="18" height="128" rx="3" fill="#1b2428" stroke="#536870" stroke-width="1.2"/>
+    <text x="212" y="560" font-size="9.5" font-weight="600" fill="#89bca3" transform="rotate(-90 212 560)" text-anchor="middle">DISPLAY</text>
 
-  <!-- Common GND badge -->
-  <rect x="208" y="596" width="114" height="24" rx="12" fill="#18262d" stroke="#6c8793" stroke-width="1.2"/>
-  <text x="265" y="612" font-size="11" font-weight="700" fill="#e1ecef" text-anchor="middle">COMMON GND</text>
+    <!-- Broadcom SoC chip (center) -->
+    <rect x="448" y="514" width="128" height="128" rx="8" fill="#1f272b" stroke="#62737c" stroke-width="1.8"/>
+    <rect x="460" y="526" width="104" height="104" rx="4" fill="#283238" stroke="#47565e" stroke-width="1"/>
+    <text x="512" y="574" font-size="11.5" font-weight="700" fill="#a8bbc4" text-anchor="middle">Broadcom</text>
+    <text x="512" y="591" font-size="10.5" fill="#7d949e" text-anchor="middle">BCM2837 SoC</text>
 
-  <!-- Raspberry Pi 3 Header PCB strip -->
-  <rect x="880" y="168" width="144" height="440" rx="14" fill="#143d2c" stroke="#2d7a59" stroke-width="2"/>
-  <rect x="896" y="176" width="112" height="422" rx="8" fill="#181e22" stroke="#36464f" stroke-width="1.5"/>
+    <!-- Wi-Fi / BT metal shield (top-left under Pins 1-5) -->
+    <rect x="256" y="486" width="96" height="68" rx="6" fill="url(#metalGrad)" opacity="0.28" stroke="#9db5b0" stroke-width="1.2"/>
+    <text x="304" y="524" font-size="10" font-weight="600" fill="#b4d4c6" text-anchor="middle">Wi-Fi / BT</text>
 
-  <!-- Harwin M20-1070500 2x5 Housing highlight around Pins 11-20 -->
-  <rect x="888" y="388" width="128" height="202" rx="8" fill="rgba(77, 216, 194, 0.13)" stroke="#4dd8c2" stroke-width="2.5" stroke-dasharray="6 4"/>
-  <rect x="526" y="556" width="276" height="26" rx="13" fill="#112b29" stroke="#4dd8c2" stroke-width="1.3"/>
-  <text x="664" y="573" font-size="11" font-weight="700" fill="#7ceee0" text-anchor="middle">M20-1070500 (2×5 Housing • Pins 11–20)</text>
-  <path d="M 802 569 L 816 569 L 816 592 L 888 592" fill="none" stroke="#4dd8c2" stroke-width="1.5" stroke-dasharray="3 3"/>
+    <!-- CSI Camera connector (bottom-center-right) -->
+    <rect x="652" y="616" width="18" height="124" rx="3" fill="#1b2428" stroke="#536870" stroke-width="1.2"/>
+    <text x="642" y="678" font-size="9.5" font-weight="600" fill="#89bca3" transform="rotate(-90 642 678)" text-anchor="middle">CAMERA</text>
 
-  <!-- Column headers -->
-  <text x="924" y="172" font-size="9.5" font-weight="700" fill="#82a596" text-anchor="middle">ODD</text>
-  <text x="980" y="172" font-size="9.5" font-weight="700" fill="#82a596" text-anchor="middle">EVEN</text>
+    <!-- Bottom edge ports: Micro-USB Power, HDMI, 3.5mm AV -->
+    <rect x="248" y="746" width="66" height="32" rx="4" fill="url(#metalGrad)" stroke="#5c6c75" stroke-width="1.4"/>
+    <text x="281" y="766" font-size="9.5" font-weight="700" fill="#131c20" text-anchor="middle">PWR IN</text>
 
+    <rect x="412" y="736" width="128" height="42" rx="5" fill="url(#metalGrad)" stroke="#5c6c75" stroke-width="1.4"/>
+    <text x="476" y="761" font-size="11" font-weight="700" fill="#131c20" text-anchor="middle">HDMI</text>
+
+    <rect x="708" y="732" width="54" height="46" rx="4" fill="#1e272b" stroke="#62737c" stroke-width="1.4"/>
+    <text x="735" y="759" font-size="9.5" font-weight="700" fill="#b6c6ce" text-anchor="middle">A/V</text>
+
+    <!-- Right edge ports (Pi 3B / 3B+ layout: Dual USB top & middle, Ethernet bottom-right) -->
+    <rect x="976" y="382" width="146" height="100" rx="5" fill="url(#metalGrad)" stroke="#5c6c75" stroke-width="1.6"/>
+    <text x="1049" y="437" font-size="12.5" font-weight="700" fill="#141e22" text-anchor="middle">USB 2.0 (×2)</text>
+
+    <rect x="976" y="502" width="146" height="100" rx="5" fill="url(#metalGrad)" stroke="#5c6c75" stroke-width="1.6"/>
+    <text x="1049" y="557" font-size="12.5" font-weight="700" fill="#141e22" text-anchor="middle">USB 2.0 (×2)</text>
+
+    <rect x="962" y="622" width="160" height="122" rx="6" fill="url(#metalGrad)" stroke="#5c6c75" stroke-width="1.6"/>
+    <text x="1042" y="688" font-size="13" font-weight="700" fill="#141e22" text-anchor="middle">ETHERNET</text>
+
+    <!-- 40-Pin GPIO Header Black Shroud -->
+    <rect x="228" y="356" width="644" height="84" rx="8" fill="#141a1e" stroke="#425861" stroke-width="1.8"/>
+
+    <!-- Harwin M20-1070500 (2x5) Housing highlight around Pins 11–20 -->
+    <rect x="386" y="361" width="164" height="74" rx="7" fill="rgba(77, 216, 194, 0.14)" stroke="#4dd8c2" stroke-width="2.2" stroke-dasharray="6 4"/>
+    <text x="468" y="454" font-size="11.5" font-weight="700" fill="#7ceee0" text-anchor="middle">2×5 Housing (Pins 11–20)</text>
+  </g>
+
+  <!-- Pin pads & labels rendered dynamically -->
   <g id="pins"></g>
 
-  <text x="952" y="601" font-size="9.5" fill="#6f9086" text-anchor="middle">⋮ Pins 21–40 unused ⋮</text>
+  <!-- Switches & wires rendered dynamically -->
+  <g id="wires"></g>
+  <g id="switches"></g>
 
-  <!-- Safety Note -->
-  <rect x="1084" y="182" width="158" height="72" rx="10" fill="#2d1417" stroke="#f06464" stroke-width="1.5"/>
-  <text x="1163" y="204" font-size="11.5" font-weight="700" fill="#ff8f8f" text-anchor="middle">⚠ SAFETY NOTE</text>
-  <text x="1163" y="222" font-size="10.5" fill="#f3caca" text-anchor="middle">Never wire switches</text>
-  <text x="1163" y="238" font-size="10.5" fill="#f3caca" text-anchor="middle">to 5V (Pins 2 or 4)!</text>
-
-  <!-- Bottom info strip -->
-  <rect x="48" y="680" width="1184" height="58" rx="12" fill="#121e24" stroke="#263b45" stroke-width="1.5"/>
-  <text x="72" y="704" font-size="12" font-weight="700" fill="#4dd8c2">NO EXTERNAL RESISTORS NEEDED</text>
-  <text x="72" y="724" font-size="11.5" fill="#9fb5bb">Use internal pull-ups: <tspan font-family="Consolas, monospace" fill="#e2f2f0">gpiozero.Button(pin, pull_up=True, bounce_time=0.05)</tspan>  •  Pressed = LOW (0V)  •  Released = HIGH (3.3V)</text>
-  <line x1="782" y1="693" x2="782" y2="726" stroke="#263b45" stroke-width="1"/>
-  <text x="806" y="704" font-size="12" font-weight="700" fill="#c084fc">DIGIKEY PARTS USED</text>
-  <text x="806" y="724" font-size="11.5" fill="#9fb5bb"><tspan font-family="Consolas, monospace" fill="#e2f2f0">M20-1070500</tspan> + <tspan font-family="Consolas, monospace" fill="#e2f2f0">M20-1180042</tspan> (22–30 AWG) • PA-09</text>
+  <!-- Bottom compact pinout key strip -->
+  <rect x="56" y="792" width="1168" height="36" rx="10" fill="#121e24" stroke="#243842" stroke-width="1.3"/>
+  <g id="legend"></g>
 </svg>
 
 <script>
-const NS = "http://www.w3.org/2000/svg";
+const SVG_NS = "http://www.w3.org/2000/svg";
 function el(tag, attrs = {}, text = null) {
-  const node = document.createElementNS(NS, tag);
+  const node = document.createElementNS(SVG_NS, tag);
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
   if (text !== null) node.textContent = text;
   return node;
 }
 
+// 5 Cherry MX switches laid out horizontally above the Raspberry Pi 3 header
 const switches = [
-  { id: "SW1", gpio: "GPIO17", pin: 11, color: "#3ddc84", cy: 207, desc: "Health" },
-  { id: "SW2", gpio: "GPIO27", pin: 13, color: "#c084fc", cy: 293, desc: "Clock" },
-  { id: "SW3", gpio: "GPIO22", pin: 15, color: "#60a5fa", cy: 379, desc: "Calendar" },
-  { id: "SW4", gpio: "GPIO23", pin: 16, color: "#fbbf24", cy: 465, desc: "Weather" },
-  { id: "SW5", gpio: "GPIO24", pin: 18, color: "#fb7185", cy: 551, desc: "Dim / Next" },
+  { id: "SW1", pin: 11, gpio: "GPIO17", color: "#3ddc84", cx: 230 },
+  { id: "SW2", pin: 13, gpio: "GPIO27", color: "#c084fc", cx: 435 },
+  { id: "SW3", pin: 15, gpio: "GPIO22", color: "#60a5fa", cx: 640 },
+  { id: "SW4", pin: 16, gpio: "GPIO23", color: "#fbbf24", cx: 845 },
+  { id: "SW5", pin: 18, gpio: "GPIO24", color: "#fb7185", cx: 1050 },
 ];
+
+// 40-pin Raspberry Pi 3 header geometry:
+// Outer (top) row = Even pins 2..40, Inner (bottom) row = Odd pins 1..39
+const headerStartX = 246;
+const colPitch = 32;
+const evenY = 381; // Top/outer row (Pins 2, 4, ..., 40)
+const oddY  = 415; // Bottom/inner row (Pins 1, 3, ..., 39)
+
+const pinPos = {};
+const activeSignals = {
+  11: { color: "#3ddc84", label: "SW1" },
+  13: { color: "#c084fc", label: "SW2" },
+  15: { color: "#60a5fa", label: "SW3" },
+  16: { color: "#fbbf24", label: "SW4" },
+  18: { color: "#fb7185", label: "SW5" },
+};
+const activeGndPin = 14;
+const pwr5Pins = new Set([2, 4]);
+const pwr3Pins = new Set([1, 17]);
+const otherGndPins = new Set([6, 9, 20, 25, 30, 34, 39]);
+
+const pinGroup = document.getElementById("pins");
+
+for (let col = 0; col < 20; col++) {
+  const x = headerStartX + col * colPitch;
+  const oddPin = col * 2 + 1;
+  const evenPin = col * 2 + 2;
+
+  [
+    { p: evenPin, y: evenY },
+    { p: oddPin,  y: oddY },
+  ].forEach(({ p, y }) => {
+    pinPos[p] = { x, y, col };
+
+    let fill = "#233036";
+    let stroke = "#4a606a";
+    let textColor = "#8ca4ad";
+    let strokeW = 1.4;
+
+    if (activeSignals[p]) {
+      fill = activeSignals[p].color;
+      stroke = "#081214";
+      textColor = "#071212";
+      strokeW = 2.2;
+    } else if (p === activeGndPin) {
+      fill = "#e2ecef";
+      stroke = "#081214";
+      textColor = "#081214";
+      strokeW = 2.2;
+    } else if (pwr5Pins.has(p)) {
+      fill = "#4c1a1e";
+      stroke = "#e05a5a";
+      textColor = "#ff9d9d";
+      strokeW = 1.6;
+    } else if (pwr3Pins.has(p)) {
+      fill = "#3f3014";
+      stroke = "#d99b26";
+      textColor = "#fcd34d";
+      strokeW = 1.6;
+    } else if (otherGndPins.has(p)) {
+      fill = "#182226";
+      stroke = "#6e848f";
+      textColor = "#9db3bc";
+    }
+
+    if (p === 1) {
+      // Square pad identifies Pin 1 on real Raspberry Pi PCBs
+      pinGroup.appendChild(el("rect", {
+        x: x - 10, y: y - 10, width: 20, height: 20, rx: 3.5,
+        fill, stroke, "stroke-width": strokeW
+      }));
+    } else {
+      pinGroup.appendChild(el("circle", {
+        cx: x, cy: y, r: 10, fill, stroke, "stroke-width": strokeW
+      }));
+    }
+
+    pinGroup.appendChild(el("text", {
+      x, y: y + 3.4, "font-size": 9.2, "font-weight": 700,
+      fill: textColor, "text-anchor": "middle"
+    }, String(p)));
+  });
+}
+
+// Helpful tiny pin orientation callouts on the PCB
+pinGroup.appendChild(el("text", {
+  x: pinPos[1].x, y: 454, "font-size": 10, "font-weight": 700, fill: "#fcd34d", "text-anchor": "middle"
+}, "Pin 1 (3.3V)"));
+pinGroup.appendChild(el("text", {
+  x: (pinPos[2].x + pinPos[4].x) / 2, y: 336, "font-size": 10, "font-weight": 700, fill: "#ff8f8f", "text-anchor": "middle"
+}, "5V (Do not use)"));
+pinGroup.appendChild(el("text", {
+  x: pinPos[39].x, y: 454, "font-size": 10, "font-weight": 600, fill: "#7fa394", "text-anchor": "middle"
+}, "Pin 39 / 40"));
+
+// Render the 5 Cherry MX switches (horizontal row above the Pi header)
+const swY = 178; // Switch body center Y
+const swH = 54;
+const swW = 136;
+const gndTermY = swY - swH / 2 - 12; // Top terminal -> Common GND bus
+const sigTermY = swY + swH / 2 + 12; // Bottom terminal -> GPIO pin
 
 const swGroup = document.getElementById("switches");
 switches.forEach((s) => {
   const g = el("g");
+
+  // Top (GND) & bottom (Signal) metallic switch legs
+  g.appendChild(el("line", { x1: s.cx, y1: swY - swH / 2, x2: s.cx, y2: gndTermY, stroke: "#d4e0e5", "stroke-width": 3 }));
+  g.appendChild(el("line", { x1: s.cx, y1: swY + swH / 2, x2: s.cx, y2: sigTermY, stroke: s.color, "stroke-width": 3 }));
+
+  // Switch housing body
   g.appendChild(el("rect", {
-    x: 56, y: s.cy - 29, width: 120, height: 58, rx: 10,
-    fill: "#172228", stroke: s.color, "stroke-width": 2
+    x: s.cx - swW / 2, y: swY - swH / 2, width: swW, height: swH, rx: 11,
+    fill: "#131f25", stroke: s.color, "stroke-width": 2.2
   }));
-  g.appendChild(el("rect", {
-    x: 68, y: s.cy - 19, width: 38, height: 38, rx: 6,
-    fill: "#0f171c", stroke: "#2c414b", "stroke-width": 1.2
-  }));
-  g.appendChild(el("rect", { x: 83.5, y: s.cy - 11.5, width: 7, height: 23, rx: 1.5, fill: s.color }));
-  g.appendChild(el("rect", { x: 75.5, y: s.cy - 3.5, width: 23, height: 7, rx: 1.5, fill: s.color }));
 
-  g.appendChild(el("text", { x: 116, y: s.cy - 4, "font-size": 14.5, "font-weight": 700, fill: "#f0f7f6" }, s.id));
-  g.appendChild(el("text", { x: 116, y: s.cy + 13, "font-size": 10, fill: "#8ca6ae" }, s.desc));
+  // Cherry MX cross stem icon on left side of switch
+  const stemX = s.cx - 38;
+  g.appendChild(el("rect", { x: stemX - 11, y: swY - 3.5, width: 22, height: 7, rx: 2, fill: s.color }));
+  g.appendChild(el("rect", { x: stemX - 3.5, y: swY - 11, width: 7, height: 22, rx: 2, fill: s.color }));
 
-  g.appendChild(el("rect", { x: 176, y: s.cy - 19.5, width: 36, height: 5, rx: 2, fill: "#d0dce2" }));
-  g.appendChild(el("circle", { cx: 212, cy: s.cy - 17, r: 4, fill: s.color, stroke: "#0b1114", "stroke-width": 1.2 }));
-  g.appendChild(el("text", { x: 184, y: s.cy - 23.5, "font-size": 8, fill: "#8ea8b0" }, "SIG"));
+  // Switch title & GPIO subtitle
+  g.appendChild(el("text", { x: s.cx - 12, y: swY - 3, "font-size": 15, "font-weight": 700, fill: "#f2f8f7" }, s.id));
+  g.appendChild(el("text", { x: s.cx - 12, y: swY + 14, "font-size": 10.8, "font-weight": 600, fill: s.color }, `Pin ${s.pin} • ${s.gpio}`));
 
-  g.appendChild(el("rect", { x: 176, y: s.cy + 15.5, width: 36, height: 5, rx: 2, fill: "#d0dce2" }));
-  g.appendChild(el("circle", { cx: 212, cy: s.cy + 18, r: 4, fill: "#b5c7d0", stroke: "#0b1114", "stroke-width": 1.2 }));
-  g.appendChild(el("text", { x: 184, y: s.cy + 29, "font-size": 8, fill: "#8ea8b0" }, "GND"));
+  // Terminal pads
+  g.appendChild(el("circle", { cx: s.cx, cy: gndTermY, r: 4.5, fill: "#e2ecef" }));
+  g.appendChild(el("circle", { cx: s.cx, cy: sigTermY, r: 4.5, fill: s.color }));
 
   swGroup.appendChild(g);
 });
 
-const headerRows = [
-  [{ p: 1, name: "3.3V", kind: "pwr3" },        { p: 2, name: "5V", kind: "pwr5" }],
-  [{ p: 3, name: "GPIO2 (SDA)", kind: "norm" }, { p: 4, name: "5V", kind: "pwr5" }],
-  [{ p: 5, name: "GPIO3 (SCL)", kind: "norm" }, { p: 6, name: "GND", kind: "gnd" }],
-  [{ p: 7, name: "GPIO4", kind: "norm" },       { p: 8, name: "GPIO14 (TX)", kind: "norm" }],
-  [{ p: 9, name: "GND", kind: "gnd" },          { p: 10, name: "GPIO15 (RX)", kind: "norm" }],
-  [{ p: 11, name: "GPIO17", kind: "sw", color: "#3ddc84", sw: "SW1" }, { p: 12, name: "GPIO18", kind: "norm" }],
-  [{ p: 13, name: "GPIO27", kind: "sw", color: "#c084fc", sw: "SW2" }, { p: 14, name: "GND", kind: "gnd_active" }],
-  [{ p: 15, name: "GPIO22", kind: "sw", color: "#60a5fa", sw: "SW3" }, { p: 16, name: "GPIO23", kind: "sw", color: "#fbbf24", sw: "SW4" }],
-  [{ p: 17, name: "3.3V", kind: "pwr3" },       { p: 18, name: "GPIO24", kind: "sw", color: "#fb7185", sw: "SW5" }],
-  [{ p: 19, name: "GPIO10", kind: "norm" },     { p: 20, name: "GND", kind: "gnd" }],
-];
-
-const pinPos = {};
-const pinGroup = document.getElementById("pins");
-const y0 = 200;
-const rowGap = 41;
-
-headerRows.forEach((pair, rowIdx) => {
-  const y = y0 + rowIdx * rowGap;
-  pair.forEach((pin, colIdx) => {
-    const x = colIdx === 0 ? 924 : 980;
-    pinPos[pin.p] = { x, y, colIdx };
-
-    let fill = "#29353c", stroke = "#5e7580", labelColor = "#8ca4ad", bold = false;
-    if (pin.kind === "pwr5") { fill = "#4b181c"; stroke = "#f06464"; labelColor = "#ff9696"; bold = true; }
-    else if (pin.kind === "pwr3") { fill = "#423315"; stroke = "#f59e0b"; labelColor = "#fcd34d"; }
-    else if (pin.kind === "gnd") { fill = "#1e2a30"; stroke = "#8ba0ab"; labelColor = "#b5c6ce"; }
-    else if (pin.kind === "gnd_active") { fill = "#354954"; stroke = "#eef7f5"; labelColor = "#ffffff"; bold = true; }
-    else if (pin.kind === "sw") { fill = pin.color; stroke = "#0d1519"; labelColor = pin.color; bold = true; }
-
-    if (pin.p === 1) {
-      pinGroup.appendChild(el("rect", {
-        x: x - 11, y: y - 11, width: 22, height: 22, rx: 4,
-        fill, stroke, "stroke-width": 2.2
-      }));
-    } else {
-      pinGroup.appendChild(el("circle", {
-        cx: x, cy: y, r: 11, fill, stroke,
-        "stroke-width": pin.kind === "sw" || pin.kind === "gnd_active" ? 2.4 : 1.6
-      }));
-    }
-    pinGroup.appendChild(el("text", {
-      x, y: y + 4, "font-size": 9.8, "font-weight": 700,
-      fill: pin.kind === "sw" ? "#081312" : "#eaf3f4", "text-anchor": "middle"
-    }, String(pin.p)));
-
-    const isLeft = colIdx === 0;
-    const lx = isLeft ? 872 : 1032;
-    const text = pin.sw ? `${pin.sw} • ${pin.name}` : (pin.kind === "gnd_active" ? "GND (Common)" : pin.name);
-    pinGroup.appendChild(el("text", {
-      x: lx, y: y + 4, "font-size": pin.sw || pin.kind === "gnd_active" ? 12 : 11,
-      "font-weight": bold ? 700 : 500, fill: labelColor,
-      "text-anchor": isLeft ? "end" : "start"
-    }, text));
-  });
-});
-
+// ================= WIRE ROUTING DIRECTLY ONTO PI 3 PINS =================
 const wireGroup = document.getElementById("wires");
-function drawWire(points, color, width = 3.2, dash = null) {
+function drawPath(points, color, width = 3.4, dash = null) {
   const d = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p[0]} ${p[1]}`).join(" ");
-  const attrs = { d, fill: "none", stroke: color, "stroke-width": width, "stroke-linejoin": "round", "stroke-linecap": "round" };
+  const attrs = {
+    d, fill: "none", stroke: color, "stroke-width": width,
+    "stroke-linejoin": "round", "stroke-linecap": "round"
+  };
   if (dash) attrs["stroke-dasharray"] = dash;
   wireGroup.appendChild(el("path", attrs));
 }
 
-const sY = switches.map((s) => s.cy - 17);
+// 1. Common GND Bus across top of all 5 switches -> single tap straight down to Pin 14 (outer row)
+const gndBusY = 114;
+const p14 = pinPos[14];
+drawPath([[switches[0].cx, gndBusY], [switches[4].cx, gndBusY]], "#d4e0e5", 3.4);
+switches.forEach((s) => {
+  drawPath([[s.cx, gndTermY], [s.cx, gndBusY]], "#d4e0e5", 3.0);
+  wireGroup.appendChild(el("circle", { cx: s.cx, cy: gndBusY, r: 4.2, fill: "#eef5f7" }));
+});
 
-// Left-column signals -> Pins 11, 13, 15
-drawWire([[212, sY[0]], [565, sY[0]], [565, pinPos[11].y], [766, pinPos[11].y]], "#3ddc84");
-drawWire([[212, sY[1]], [525, sY[1]], [525, pinPos[13].y], [766, pinPos[13].y]], "#c084fc");
-drawWire([[212, sY[2]], [485, sY[2]], [485, pinPos[15].y], [766, pinPos[15].y]], "#60a5fa");
+// Route the single GND wire cleanly between SW2 (x=435) and SW3 (x=640) right down to Pin 14 (x=438)
+// Tap at x = 537 (dead center between SW2 and SW3) -> go down to y=274 -> left to Pin 14 X -> straight into Pin 14!
+const gndTapX = 537;
+wireGroup.appendChild(el("circle", { cx: gndTapX, cy: gndBusY, r: 5, fill: "#ffffff" }));
+drawPath([
+  [gndTapX, gndBusY],
+  [gndTapX, 272],
+  [p14.x, 272],
+  [p14.x, p14.y - 10]
+], "#e2ecef", 3.4, "8 5");
 
-// Right-column signals -> cleanly routed under the header strip to right side (Pins 16, 18, 14)
-drawWire([[212, sY[3]], [445, sY[3]], [445, 624], [1196, 624], [1196, pinPos[16].y], [1142, pinPos[16].y]], "#fbbf24");
-drawWire([[212, sY[4]], [405, sY[4]], [405, 642], [1174, 642], [1174, pinPos[18].y], [1142, pinPos[18].y]], "#fb7185");
-drawWire([[265, 569],   [365, 569],   [365, 660], [1218, 660], [1218, pinPos[14].y], [1142, pinPos[14].y]], "#cbd8de", 3.2, "8 5");
+// Common GND pill label positioned cleanly between SW3 and SW4 so all 5 switch T-junctions stay visible
+wireGroup.appendChild(el("rect", {
+  x: 664, y: 102, width: 156, height: 22, rx: 11, fill: "#18262d", stroke: "#8aa4b0", "stroke-width": 1.2
+}));
+wireGroup.appendChild(el("text", {
+  x: 742, y: 117, "font-size": 10.5, "font-weight": 700, fill: "#eef5f7", "text-anchor": "middle"
+}, "COMMON GND → PIN 14"));
 
-// Neat wire tags (positioned cleanly right of the GND bus)
-[
-  { x: 420, y: sY[0] - 8, text: "SW1 → Pin 11 (GPIO17)", color: "#3ddc84" },
-  { x: 400, y: sY[1] - 8, text: "SW2 → Pin 13 (GPIO27)", color: "#c084fc" },
-  { x: 380, y: sY[2] - 8, text: "SW3 → Pin 15 (GPIO22)", color: "#60a5fa" },
-  { x: 360, y: sY[3] - 8, text: "SW4 → Pin 16 (GPIO23)", color: "#fbbf24" },
-  { x: 344, y: sY[4] - 8, text: "SW5 → Pin 18 (GPIO24)", color: "#fb7185" },
-].forEach((l) => {
-  wireGroup.appendChild(el("text", {
-    x: l.x, y: l.y, "font-size": 10.8, "font-weight": 700, fill: l.color, "text-anchor": "middle"
-  }, l.text));
+// 2. Signal wires — zero crossings, routed directly onto actual Pi 3 pins!
+// Odd-row pins (11, 13, 15) route cleanly through the 12px gap between pin columns and jog into their pin center.
+// Even-row pins (16, 18) drop straight into the top of their pin.
+
+// SW1 (x=230) -> Pin 11 (col 5, odd row): gap between col 4 & col 5 is pinPos[11].x - 16
+const p11 = pinPos[11];
+drawPath([
+  [switches[0].cx, sigTermY],
+  [switches[0].cx, 256],
+  [p11.x - 16, 256],
+  [p11.x - 16, p11.y],
+  [p11.x - 10, p11.y]
+], switches[0].color);
+
+// SW2 (x=435) -> Pin 13 (col 6, odd row): gap between col 5 & col 6 is pinPos[13].x - 16
+const p13 = pinPos[13];
+drawPath([
+  [switches[1].cx, sigTermY],
+  [switches[1].cx, 240],
+  [p13.x - 16, 240],
+  [p13.x - 16, p13.y],
+  [p13.x - 10, p13.y]
+], switches[1].color);
+
+// SW3 (x=640) -> Pin 15 (col 7, odd row): gap between col 6 & col 7 is pinPos[15].x - 16
+const p15 = pinPos[15];
+drawPath([
+  [switches[2].cx, sigTermY],
+  [switches[2].cx, 288],
+  [p15.x - 16, 288],
+  [p15.x - 16, p15.y],
+  [p15.x - 10, p15.y]
+], switches[2].color);
+
+// SW4 (x=845) -> Pin 16 (col 7, even row): straight into top of Pin 16
+const p16 = pinPos[16];
+drawPath([
+  [switches[3].cx, sigTermY],
+  [switches[3].cx, 304],
+  [p16.x, 304],
+  [p16.x, p16.y - 10]
+], switches[3].color);
+
+// SW5 (x=1050) -> Pin 18 (col 8, even row): straight into top of Pin 18
+const p18 = pinPos[18];
+drawPath([
+  [switches[4].cx, sigTermY],
+  [switches[4].cx, 320],
+  [p18.x, 320],
+  [p18.x, p18.y - 10]
+], switches[4].color);
+
+// Bottom compact legend strip
+const legendGroup = document.getElementById("legend");
+const legendItems = [
+  { color: "#3ddc84", text: "SW1 → Pin 11 (GPIO17)" },
+  { color: "#c084fc", text: "SW2 → Pin 13 (GPIO27)" },
+  { color: "#60a5fa", text: "SW3 → Pin 15 (GPIO22)" },
+  { color: "#fbbf24", text: "SW4 → Pin 16 (GPIO23)" },
+  { color: "#fb7185", text: "SW5 → Pin 18 (GPIO24)" },
+  { color: "#e2ecef", text: "Common GND → Pin 14" },
+];
+legendItems.forEach((item, idx) => {
+  const x = 84 + idx * 190;
+  legendGroup.appendChild(el("circle", { cx: x, cy: 810, r: 5, fill: item.color }));
+  legendGroup.appendChild(el("text", {
+    x: x + 12, y: 814, "font-size": 11.5, "font-weight": 600, fill: "#dce8ec"
+  }, item.text));
 });
 </script>
 </body>
