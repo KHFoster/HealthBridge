@@ -250,8 +250,34 @@
       display: flex;
       flex-direction: column;
       justify-content: center;
-      gap: 10px;
+      gap: 6px;
       min-height: 0;
+    }
+
+    .sleep-timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .sleep-times {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sleep-times strong {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .sleep-wake-val {
+      color: var(--accent-strong);
+      font-weight: 700;
     }
 
     .stage-bar {
@@ -958,7 +984,13 @@
             <span id="sleepSessionMeta">—</span>
           </div>
           <div class="sleep-body">
-            <div id="sleepStageBar" class="stage-bar"></div>
+            <div class="sleep-timeline">
+              <div id="sleepStageBar" class="stage-bar"></div>
+              <div id="sleepTimes" class="sleep-times">
+                <span>Sleep <strong id="sleepStartTime">—</strong></span>
+                <span>Wake <span id="sleepWakeTime" class="sleep-wake-val">—</span></span>
+              </div>
+            </div>
             <div id="sleepLegend" class="legend"></div>
           </div>
         </article>
@@ -1538,12 +1570,19 @@
 
       if (!sleepList || sleepList.length === 0) {
         $("sleepSessionMeta").textContent = "No sleep data";
+        $("sleepStartTime").textContent = "—";
+        $("sleepWakeTime").textContent = "—";
         legend.innerHTML = '<span class="legend-item">No sleep sessions in latest sync.</span>';
         return;
       }
 
       const latest = sleepList[sleepList.length - 1];
-      $("sleepSessionMeta").textContent = `${fmtDateTime(latest.startTime)} • ${fmtDuration(latest.durationMinutes)}`;
+      const sleepStr = fmtTimeShort(latest.startTime);
+      const wakeStr = fmtTimeShort(latest.endTime);
+      const wakeDate = new Date(latest.endTime).toLocaleDateString([], { month: "short", day: "numeric" });
+      $("sleepSessionMeta").textContent = `${wakeDate} • ${fmtDuration(latest.durationMinutes)}`;
+      $("sleepStartTime").textContent = sleepStr;
+      $("sleepWakeTime").textContent = wakeStr;
 
       const stages = latest.stages || [];
       if (stages.length === 0) {

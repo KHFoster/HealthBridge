@@ -138,7 +138,7 @@ class HealthBridgeViewModel(
         if (_uiState.value.isSyncing) return
         viewModelScope.launch {
             _uiState.update { it.copy(isSyncing = true, statusBanner = null) }
-            val outcome = container.syncManager.syncOnce()
+            val outcome = container.syncManager.syncOnce(trigger = "Manual")
             _uiState.update { state ->
                 state.copy(
                     isSyncing = false,
@@ -146,6 +146,14 @@ class HealthBridgeViewModel(
                     statusBanner = outcome.snapshot.message
                 )
             }
+        }
+    }
+
+    /** Clears all entries from the persisted sync attempt log. */
+    fun clearSyncLog() {
+        viewModelScope.launch {
+            container.preferences.clearSyncHistory()
+            _uiState.update { it.copy(statusBanner = "Sync log cleared.") }
         }
     }
 

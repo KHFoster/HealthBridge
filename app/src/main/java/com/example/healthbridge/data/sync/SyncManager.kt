@@ -1,12 +1,18 @@
 package com.example.healthbridge.data.sync
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.workDataOf
 import com.example.healthbridge.data.health.HealthConnectAvailability
 import com.example.healthbridge.data.health.HealthConnectRepository
 import com.example.healthbridge.data.model.HealthPayload
@@ -17,6 +23,7 @@ import com.example.healthbridge.data.preferences.SyncPreferencesRepository
 import com.example.healthbridge.data.preferences.SyncSettings
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Combined result returned by [SyncManager.syncOnce], carrying the persisted status snapshot,
@@ -38,6 +45,8 @@ class SyncManager(
     private val healthConnect: HealthConnectRepository,
     private val apiClient: PiApiClient
 ) {
+    /** Tracks the last Wi-Fi reconnect trigger timestamp to debounce rapid Wi-Fi handoffs. */
+    private val lastReconnectEnqueueMs = AtomicLong(0L)
 
     /**
      * Executes a single end-to-end sync cycle:
@@ -46,7 +55,7 @@ class SyncManager(
      * 3. Reads & aggregates Health Connect records into a [HealthPayload].
      * 4. Uploads the payload to the Raspberry Pi and records the [SyncResultSnapshot].
      */
-    suspend fun syncOnce(): SyncOutcome {
+    suspend fun syncOnce(trigger: String = "Manual"): SyncOutcome {
         val settings = preferences.settings.first()
         val nowMs = System.currentTimeMillis()
 
@@ -54,7 +63,8 @@ class SyncManager(
             val snapshot = SyncResultSnapshot(
                 timestampEpochMs = nowMs,
                 success = false,
-                message = "Enable at least one metric category in Settings."
+                message = "Enable at least one metric category in Settings.",
+                trigger = trigger
             )
             preferences.recordSyncResult(snapshot)
             return SyncOutcome(snapshot)
@@ -69,7 +79,8 @@ class SyncManager(
                     "Health Connect needs an update before syncing."
                 } else {
                     "Health Connect is unavailable on this device."
-                }
+                },
+                trigger = trigger
             )
             preferences.recordSyncResult(snapshot)
             return SyncOutcome(snapshot)
@@ -86,7 +97,8 @@ class SyncManager(
             val snapshot = SyncResultSnapshot(
                 timestampEpochMs = nowMs,
                 success = false,
-                message = "Missing Health Connect permission: ${e.message ?: "grant access in the app"}"
+                message = "Missing Health Connect permission: ${e.message ?: "grant access in the app"}",
+                trigger = trigger
             )
             preferences.recordSyncResult(snapshot)
             return SyncOutcome(snapshot)
@@ -94,7 +106,8 @@ class SyncManager(
             val snapshot = SyncResultSnapshot(
                 timestampEpochMs = nowMs,
                 success = false,
-                message = "Failed to read Health Connect data: ${e.message ?: e.javaClass.simpleName}"
+                message = "Failed to read Health Connect data: ${e.message ?: e.javaClass.simpleName}",
+                trigger = trigger
             )
             preferences.recordSyncResult(snapshot)
             return SyncOutcome(snapshot, isRetryable = true)
@@ -111,9 +124,11 @@ class SyncManager(
                     success = true,
                     httpStatusCode = upload.statusCode,
                     recordCount = payload.totalRecordCount,
-                    message = upload.message
+                    message = upload.message,
+                    trigger = trigger
                 )
                 preferences.recordSyncResult(snapshot)
+                cancelWifiReconnectSync()
                 SyncOutcome(snapshot = snapshot, payload = payload)
             }
             is UploadResult.Failure -> {
@@ -122,7 +137,8 @@ class SyncManager(
                     success = false,
                     httpStatusCode = upload.statusCode,
                     recordCount = payload.totalRecordCount,
-                    message = upload.message
+                    message = upload.message,
+                    trigger = trigger
                 )
                 preferences.recordSyncResult(snapshot)
                 SyncOutcome(snapshot = snapshot, payload = payload, isRetryable = upload.isRetryable)
@@ -132,24 +148,25 @@ class SyncManager(
 
     /**
      * Enqueues or cancels the unique periodic [HealthSyncWorker] job to match [settings].
+     *
+     * When `requireUnmeteredWifi` is enabled, targets `TRANSPORT_WIFI` directly via
+     * `setRequiredNetworkRequest` so VPN tunnels flagged as metered don't block Wi-Fi syncs.
      */
     fun applySchedule(settings: SyncSettings) {
         val workManager = WorkManager.getInstance(context)
         if (!settings.autoSyncEnabled) {
             workManager.cancelUniqueWork(PERIODIC_WORK_NAME)
+            workManager.cancelUniqueWork(RECONNECT_WORK_NAME)
             return
         }
 
-        // Restrict to home Wi-Fi when requested so mobile data isn't spent trying to reach a LAN IP.
-        val networkType = if (settings.requireUnmeteredWifi) {
-            NetworkType.UNMETERED
+        val constraints = if (settings.requireUnmeteredWifi) {
+            buildWifiConstraints()
         } else {
-            NetworkType.CONNECTED
+            Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
         }
-
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(networkType)
-            .build()
 
         // WorkManager enforces a 15-minute minimum interval for periodic requests.
         val intervalMinutes = settings.syncIntervalMinutes.toLong().coerceAtLeast(15L)
@@ -168,7 +185,93 @@ class SyncManager(
         )
     }
 
+    /**
+     * Arms an OS-persisted one-time [HealthSyncWorker] constrained to `TRANSPORT_WIFI` so any
+     * sync that failed while away from home automatically runs as soon as Wi-Fi reconnects.
+     */
+    fun scheduleWifiReconnectSync(
+        initialDelaySeconds: Long = 3L,
+        replaceExisting: Boolean = false
+    ) {
+        val request = OneTimeWorkRequestBuilder<HealthSyncWorker>()
+            .setConstraints(buildWifiConstraints())
+            .setInitialDelay(initialDelaySeconds.coerceAtLeast(0L), TimeUnit.SECONDS)
+            .setInputData(workDataOf(HealthSyncWorker.KEY_TRIGGER to "Wi-Fi Reconnect"))
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+            .build()
+
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            RECONNECT_WORK_NAME,
+            if (replaceExisting) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+            request
+        )
+    }
+
+    /** Cancels any pending Wi-Fi reconnect catch-up job after a sync succeeds. */
+    fun cancelWifiReconnectSync() {
+        WorkManager.getInstance(context).cancelUniqueWork(RECONNECT_WORK_NAME)
+    }
+
+    /**
+     * Called when Android reports a Wi-Fi network becoming available. Triggers a debounced
+     * catch-up sync if auto-sync is enabled and the last sync failed or is overdue.
+     */
+    suspend fun onWifiAvailable() {
+        val settings = preferences.settings.first()
+        val nowMs = System.currentTimeMillis()
+        if (!shouldTriggerWifiReconnectSync(settings, nowMs, lastReconnectEnqueueMs.get())) {
+            return
+        }
+        lastReconnectEnqueueMs.set(nowMs)
+        scheduleWifiReconnectSync(initialDelaySeconds = 3L, replaceExisting = false)
+    }
+
+    /** Returns true when the active network currently includes a Wi-Fi transport. */
+    fun isWifiConnected(): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return false
+        val active = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(active) ?: return false
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    }
+
+    /**
+     * Builds WorkManager constraints matching any Wi-Fi network with internet capability
+     * (without requiring `NOT_METERED`, so VPNs don't accidentally suppress home Wi-Fi syncs).
+     */
+    private fun buildWifiConstraints(): Constraints {
+        val wifiRequest = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build()
+        return Constraints.Builder()
+            .setRequiredNetworkRequest(wifiRequest, NetworkType.UNMETERED)
+            .build()
+    }
+
     companion object {
         const val PERIODIC_WORK_NAME = "health_bridge_periodic_sync"
+        const val RECONNECT_WORK_NAME = "health_bridge_wifi_reconnect_sync"
+        const val RECONNECT_COOLDOWN_MS = 60_000L
     }
+}
+
+/**
+ * Pure decision helper determining whether a Wi-Fi reconnect event should enqueue an immediate
+ * catch-up sync (true when auto-sync is enabled, outside the 60s debounce window, and the
+ * previous sync failed or is overdue by at least the configured interval).
+ */
+internal fun shouldTriggerWifiReconnectSync(
+    settings: SyncSettings,
+    nowMs: Long,
+    lastReconnectEnqueueMs: Long
+): Boolean {
+    if (!settings.autoSyncEnabled) return false
+    if (lastReconnectEnqueueMs > 0L && (nowMs - lastReconnectEnqueueMs) < SyncManager.RECONNECT_COOLDOWN_MS) {
+        return false
+    }
+    val lastSync = settings.lastSync ?: return true
+    if (!lastSync.success) return true
+    val intervalMs = settings.syncIntervalMinutes.coerceAtLeast(15) * 60_000L
+    return (nowMs - lastSync.timestampEpochMs) >= intervalMs
 }

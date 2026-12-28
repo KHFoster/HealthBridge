@@ -127,6 +127,7 @@ fun HealthBridgeScreen(
     onLoadCalendars: (Boolean) -> Unit,
     onAddCalendar: (String, String, () -> Unit) -> Unit,
     onRemoveCalendar: (CalendarSource) -> Unit,
+    onClearSyncLog: () -> Unit,
     onDismissBanner: () -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(BridgeTab.BRIDGE) }
@@ -210,7 +211,8 @@ fun HealthBridgeScreen(
                 onTestConnection = {
                     onTestConnection(uiState.settings.serverUrl, uiState.settings.apiToken)
                 },
-                onOpenSettings = { selectedTab = BridgeTab.SETTINGS }
+                onOpenSettings = { selectedTab = BridgeTab.SETTINGS },
+                onClearSyncLog = onClearSyncLog
             )
             BridgeTab.CALENDARS -> CalendarsContent(
                 uiState = uiState,
@@ -242,7 +244,8 @@ fun HealthBridgeScreen(
 
 /**
  * Primary "Bridge" tab displaying sync status, actionable permission prompts (Health Connect
- * and Android 17 Local Network), the configured Pi endpoint card, and today's metric snapshot.
+ * and Android 17 Local Network), the configured Pi endpoint card, today's metric snapshot,
+ * and the recent sync attempt log.
  */
 @Composable
 private fun DashboardContent(
@@ -253,7 +256,8 @@ private fun DashboardContent(
     onInstallOrUpdateHealthConnect: () -> Unit,
     onRequestLocalNetworkPermission: () -> Unit,
     onTestConnection: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onClearSyncLog: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier
@@ -354,7 +358,155 @@ private fun DashboardContent(
         }
 
         item {
+            SyncLogCard(
+                history = uiState.settings.syncHistory,
+                onClear = onClearSyncLog
+            )
+        }
+
+        item {
             Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+}
+
+/** Reverse-chronological log of recent manual and background sync attempts for troubleshooting. */
+@Composable
+private fun SyncLogCard(
+    history: List<SyncResultSnapshot>,
+    onClear: () -> Unit
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val previewLimit = 5
+    val visibleEntries = if (expanded) history else history.take(previewLimit)
+
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Sync Log",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (history.isEmpty()) {
+                            "Tracks manual & background attempts"
+                        } else {
+                            "${history.size} recent ${if (history.size == 1) "attempt" else "attempts"} (max ${SyncSettings.MAX_SYNC_HISTORY})"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (history.isNotEmpty()) {
+                    TextButton(onClick = onClear) {
+                        Text("Clear")
+                    }
+                }
+            }
+
+            if (history.isEmpty()) {
+                Text(
+                    text = "No sync attempts recorded yet.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                visibleEntries.forEachIndexed { index, entry ->
+                    if (index > 0) HorizontalDivider()
+                    val isAutomatic = !entry.trigger.equals("Manual", ignoreCase = true)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (entry.success) {
+                                Icons.Outlined.CheckCircle
+                            } else {
+                                Icons.Outlined.ErrorOutline
+                            },
+                            contentDescription = if (entry.success) "Succeeded" else "Failed",
+                            tint = if (entry.success) StatusSuccess else MaterialTheme.colorScheme.error,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .size(18.dp)
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = formatTimestamp(entry.timestampEpochMs),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (isAutomatic) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    }
+                                ) {
+                                    Text(
+                                        text = entry.trigger,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isAutomatic) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = entry.message.ifBlank {
+                                    if (entry.success) "Sync succeeded" else "Sync failed"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (entry.success) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.error
+                                }
+                            )
+                        }
+                    }
+                }
+
+                if (history.size > previewLimit) {
+                    TextButton(
+                        onClick = { expanded = !expanded },
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        Text(if (expanded) "Show less" else "Show all (${history.size})")
+                    }
+                }
+            }
         }
     }
 }
@@ -1566,7 +1718,32 @@ private fun HealthBridgeDashboardPreview() {
                         success = true,
                         httpStatusCode = 200,
                         recordCount = 148,
-                        message = "Uploaded 148 records (HTTP 200)"
+                        message = "Uploaded 148 records (HTTP 200)",
+                        trigger = "Background"
+                    ),
+                    syncHistory = listOf(
+                        SyncResultSnapshot(
+                            timestampEpochMs = 1798138200000L,
+                            success = true,
+                            httpStatusCode = 200,
+                            recordCount = 148,
+                            message = "Uploaded 148 records (HTTP 200)",
+                            trigger = "Background"
+                        ),
+                        SyncResultSnapshot(
+                            timestampEpochMs = 1798134600000L,
+                            success = false,
+                            message = "Connection failed: ConnectException",
+                            trigger = "Background (retry 1)"
+                        ),
+                        SyncResultSnapshot(
+                            timestampEpochMs = 1798131000000L,
+                            success = true,
+                            httpStatusCode = 200,
+                            recordCount = 132,
+                            message = "Uploaded 132 records (HTTP 200)",
+                            trigger = "Manual"
+                        )
                     )
                 ),
                 permissionStatus = PermissionStatus(
@@ -1607,6 +1784,7 @@ private fun HealthBridgeDashboardPreview() {
             onLoadCalendars = {},
             onAddCalendar = { _, _, _ -> },
             onRemoveCalendar = {},
+            onClearSyncLog = {},
             onDismissBanner = {}
         )
     }

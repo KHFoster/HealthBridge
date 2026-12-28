@@ -208,12 +208,14 @@ data class BodyFatEntry(
     val source: String
 )
 
-/** Persisted summary of the most recent sync attempt shown in the Android app's Status card. */
+/** Persisted summary of a manual or background sync attempt shown in Status and Sync Log. */
 @Serializable
 data class SyncResultSnapshot(
     val timestampEpochMs: Long,
     val success: Boolean,
     val httpStatusCode: Int? = null,
     val recordCount: Int = 0,
-    val message: String
+    val message: String,
+    /** How this sync was initiated (e.g., `"Manual"`, `"Background"`, `"Background (retry 1)"`). */
+    val trigger: String = "Manual"
 )

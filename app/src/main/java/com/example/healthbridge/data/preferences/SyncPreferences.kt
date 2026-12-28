@@ -14,6 +14,8 @@ import com.example.healthbridge.data.model.MetricCategory
 import com.example.healthbridge.data.model.SyncResultSnapshot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 
 /** Process-wide Preferences DataStore backing HealthBridge configuration and last-sync state. */
 private val Context.syncDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -41,17 +43,30 @@ data class SyncSettings(
     /** Subset of Health Connect metric categories the user opted in to sync. */
     val enabledMetrics: Set<MetricCategory> = MetricCategory.entries.toSet(),
     /** Outcome of the most recent sync attempt, or `null` before the first sync. */
-    val lastSync: SyncResultSnapshot? = null
+    val lastSync: SyncResultSnapshot? = null,
+    /** Reverse-chronological log of recent manual and background sync attempts (newest first). */
+    val syncHistory: List<SyncResultSnapshot> = emptyList()
 ) {
     companion object {
         const val DEFAULT_SERVER_URL = "http://raspberrypi.local:8000/api/health"
         const val DEFAULT_YEARLY_STEP_GOAL = 4_000_000L
         const val MIN_YEARLY_STEP_GOAL = 100_000L
         const val MAX_YEARLY_STEP_GOAL = 50_000_000L
+        const val MAX_SYNC_HISTORY = 25
         val SUPPORTED_INTERVALS_MINUTES = listOf(15, 30, 60, 180, 360)
         val SUPPORTED_LOOKBACK_DAYS = listOf(1, 3, 7, 14)
         val SUPPORTED_YEARLY_STEP_GOALS = listOf(2_000_000L, 3_000_000L, 3_650_000L, 4_000_000L, 5_000_000L)
     }
+}
+
+/** Prepends [entry] to [existing] and trims the list to [maxEntries] newest records. */
+internal fun appendSyncHistory(
+    existing: List<SyncResultSnapshot>,
+    entry: SyncResultSnapshot,
+    maxEntries: Int = SyncSettings.MAX_SYNC_HISTORY
+): List<SyncResultSnapshot> {
+    if (maxEntries <= 0) return emptyList()
+    return (listOf(entry) + existing).take(maxEntries)
 }
 
 /**
@@ -74,7 +89,16 @@ class SyncPreferencesRepository(private val context: Context) {
         val LAST_SYNC_HTTP_CODE = intPreferencesKey("last_sync_http_code")
         val LAST_SYNC_RECORDS = intPreferencesKey("last_sync_records")
         val LAST_SYNC_MESSAGE = stringPreferencesKey("last_sync_message")
+        val LAST_SYNC_TRIGGER = stringPreferencesKey("last_sync_trigger")
+        val SYNC_HISTORY_JSON = stringPreferencesKey("sync_history_json")
     }
+
+    private val historyJson = Json {
+        encodeDefaults = true
+        ignoreUnknownKeys = true
+    }
+
+    private val historySerializer = ListSerializer(SyncResultSnapshot.serializer())
 
     /** Reactive stream emitting the latest [SyncSettings] whenever any preference changes. */
     val settings: Flow<SyncSettings> = context.syncDataStore.data.map { prefs ->
@@ -95,10 +119,20 @@ class SyncPreferencesRepository(private val context: Context) {
                 success = prefs[Keys.LAST_SYNC_SUCCESS] ?: false,
                 httpStatusCode = prefs[Keys.LAST_SYNC_HTTP_CODE],
                 recordCount = prefs[Keys.LAST_SYNC_RECORDS] ?: 0,
-                message = prefs[Keys.LAST_SYNC_MESSAGE].orEmpty()
+                message = prefs[Keys.LAST_SYNC_MESSAGE].orEmpty(),
+                trigger = prefs[Keys.LAST_SYNC_TRIGGER] ?: "Manual"
             )
         } else {
             null
+        }
+
+        val rawHistory = prefs[Keys.SYNC_HISTORY_JSON]
+        val syncHistory = if (rawHistory != null) {
+            runCatching { historyJson.decodeFromString(historySerializer, rawHistory) }
+                .getOrDefault(emptyList())
+        } else {
+            // Seed history on first upgrade from an older app build that only stored lastSync.
+            listOfNotNull(lastSync)
         }
 
         SyncSettings(
@@ -110,7 +144,8 @@ class SyncPreferencesRepository(private val context: Context) {
             requireUnmeteredWifi = prefs[Keys.REQUIRE_UNMETERED] ?: true,
             yearlyStepGoal = prefs[Keys.YEARLY_STEP_GOAL] ?: SyncSettings.DEFAULT_YEARLY_STEP_GOAL,
             enabledMetrics = enabledMetrics,
-            lastSync = lastSync
+            lastSync = lastSync,
+            syncHistory = syncHistory
         )
     }
 
@@ -175,7 +210,7 @@ class SyncPreferencesRepository(private val context: Context) {
         }
     }
 
-    /** Saves the outcome of the latest manual or background sync attempt for UI display. */
+    /** Saves the outcome of the latest manual or background sync attempt and appends it to the log. */
     suspend fun recordSyncResult(result: SyncResultSnapshot) {
         context.syncDataStore.edit { prefs ->
             prefs[Keys.LAST_SYNC_TIME] = result.timestampEpochMs
@@ -187,6 +222,20 @@ class SyncPreferencesRepository(private val context: Context) {
             }
             prefs[Keys.LAST_SYNC_RECORDS] = result.recordCount
             prefs[Keys.LAST_SYNC_MESSAGE] = result.message
+            prefs[Keys.LAST_SYNC_TRIGGER] = result.trigger
+
+            val existing = prefs[Keys.SYNC_HISTORY_JSON]?.let { raw ->
+                runCatching { historyJson.decodeFromString(historySerializer, raw) }.getOrNull()
+            }.orEmpty()
+            val updated = appendSyncHistory(existing, result, SyncSettings.MAX_SYNC_HISTORY)
+            prefs[Keys.SYNC_HISTORY_JSON] = historyJson.encodeToString(historySerializer, updated)
+        }
+    }
+
+    /** Clears all entries from the persisted sync history log. */
+    suspend fun clearSyncHistory() {
+        context.syncDataStore.edit { prefs ->
+            prefs[Keys.SYNC_HISTORY_JSON] = "[]"
         }
     }
 }
