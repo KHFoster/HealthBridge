@@ -78,9 +78,14 @@ Parts list for building the all-in-one **Raspberry Pi 3 + JRP7002 7" display** d
 | **SW2** | Clock Face | `GPIO27` | **13** | `GND` (**Pin 14**) |
 | **SW3** | Health Dashboard | `GPIO22` | **15** | `GND` (**Pin 14**) |
 | **SW4** | Calendar (Today + Week) | `GPIO23` | **16** | `GND` (**Pin 14**) |
-| **SW5** | Open *(Unassigned)* | `GPIO24` | **18** | `GND` (**Pin 14**) |
+| **SW5** | 3D Printers (Bambu X1C LAN) | `GPIO24` | **18** | `GND` (**Pin 14**) |
 
 ![5x Cherry MX Switch Wiring Diagram to Raspberry Pi 3](docs/images/switch-wiring-diagram.png)
+
+### Internal 5 V Power Wiring (Star-Split from Adafruit #4090)
+Both the **Raspberry Pi 3** and **JRP7002 7" display** are powered via independent parallel **22 AWG** branches off the rear **Adafruit `#4090`** USB-C breakout into two **Adafruit `#1826`** slim Micro-USB B solder plugs (keeping display draw off the Pi's USB ports).
+
+![Internal 5V Power Wiring Diagram for Raspberry Pi 3 and JRP7002](docs/images/power-wiring-diagram.png)
 
 ### SolidWorks Reference Specs
 - **JRP7002 (`MPI7002`) mounting holes:** `156.90 mm (H) × 114.96 mm (V)` center-to-center, **`4× Ø3.00 mm`** (`M3` or `M2.5` if plating runs tight)
@@ -102,19 +107,19 @@ Editable SVG/HTML sources for the diagrams are saved in [`docs/source/`](docs/so
   - **Calories** (active energy + total energy including BMR estimate)
   - **Weight & Body Fat**
 - **Android 17 (API 37) ready:** declares and requests `ACCESS_LOCAL_NETWORK` at runtime so LAN calls to `.local` hostnames or local IPs work cleanly.
-- **Sync engine:** manual **Sync Now** button plus optional periodic **WorkManager** background sync (15m–6h interval, 1d–14d lookback window, Wi-Fi-only toggle, exponential backoff).
-- **Material 3 UI:** three-tab Compose app (**Bridge** dashboard, **Calendars** manager for adding/removing Google Calendar & Outlook/Microsoft 365 `.ics` feeds on the Pi, and **Settings**) with DataStore persistence, live Health Connect preview, optional Bearer token, and endpoint connection testing.
+- **Sync engine:** manual **Sync Now** button, periodic **WorkManager** background sync with a Doze-resilient `AlarmManager` watchdog (`setAndAllowWhileIdle`), automatic **Wi-Fi Reconnect** catch-up, reboot schedule recovery, and a 25-entry **Sync Log** on the Bridge tab.
+- **Material 3 UI:** three-tab Compose app (**Bridge** dashboard + Sync Log, **Calendars** manager for Google/Outlook/iCloud `.ics` feeds, and **Settings** including Weather Forecast Location and app version `v0.9.0`).
 
 ### Raspberry Pi 3 Webserver & Dashboard (`raspberry-pi/`)
-- **Zero-dependency Python 3 server** (`http.server` + `sqlite3` + custom `.ics` parser in `calendar_ics.py`, ~15 MB RAM — no `pip` installs or ARM wheel compiling required).
+- **Zero-dependency Python 3 server** (`http.server` + `sqlite3` + custom `.ics` parser in `calendar_ics.py` + Open-Meteo client in `weather_client.py` + stdlib TLS MQTT Bambu client in `bambu_client.py`, ~20 MB RAM — no `pip` installs required).
 - **SQLite storage** in WAL mode, auto-pruned to the latest 200 sync snapshots to protect microSD cards.
-- **Offline-friendly `1024×600` multi-view dashboard** tailored for the non-touch **JRP7002** display (keys `1`–`5` mirror the 5 Cherry MX switches):
+- **Offline-friendly `1024×600` multi-view dashboard** (`v0.9.0`) tailored for the non-touch **JRP7002** display (keys `1`–`5` mirror the 5 Cherry MX switches):
   - **Button 1:** Screen On / Off blackout overlay
-  - **Button 2:** Full-screen minimalist **Clock Face**
-  - **Button 3:** Zero-scroll **Health Dashboard** with live clock, 3×2 KPI cards, inline SVG Heart Rate Trend & Steps by Hour charts, sleep stages bar, and **Accumulated Steps (YTD)** progress toward a configurable yearly goal
-  - **Button 4:** **Calendar View** combining Today's detailed schedule (with live `NOW` highlight) and a 7-day week overview from Google Calendar, Outlook / Microsoft 365, or Apple iCloud `.ics` feeds
-  - **Button 5:** Open for future assignment
-  - Auto-refreshes health every 30s and calendars every 5m (`R` key forces immediate refresh; `D` toggles Calendar demo mode)
+  - **Button 2:** Full-screen minimalist **Clock Face** with live current weather pill
+  - **Button 3:** Zero-scroll **Health Dashboard** (imperial `mi` / `lbs`) with live clock, 3×2 KPI cards, inline SVG Heart Rate Trend & Steps by Hour charts, sleep stages bar with Sleep/Wake times, and **Accumulated Steps (YTD)** progress toward a configurable yearly goal
+  - **Button 4:** **Calendar & Forecast View** combining Today's auto-scrolling schedule (with live `NOW` highlight, minimalist sunrise/sunset times, 4-part daypart forecast strip, and per-event hourly weather badges) and a 7-day week overview with daily forecasts
+  - **Button 5:** **3D Printers (Bambu Lab X1C LAN)** dual-printer status showing live nozzle/bed/chamber & AMS/AMS 2 Pro temps/humidity, current/last print progress & layers, AMS filament colors & RFID remaining `%`, and on-demand static RTSPS camera snapshots
+  - Auto-refreshes health every 30s, calendars every 5m, weather every 15m, and printers every 5s while active (`R` forces refresh; `D` toggles Demo Mode)
 - Optional Bearer token auth via `HEALTHBRIDGE_TOKEN`.
 - Ready-to-use `systemd` unit (`healthbridge.service`) for auto-start on boot.
 
@@ -158,7 +163,12 @@ Open `http://raspberrypi.local:8000/` in a browser, or launch Chromium in kiosk 
 | `GET /api/health/history?limit=24` | None | Recent summary snapshots |
 | `GET /api/calendar` | None | Merged Today + 7-day events from configured `.ics` feeds (`?refresh=1`, `?demo=1`) |
 | `GET / POST / DELETE /api/calendar/sources` | Bearer token (if set) | List, add, or remove Google / Outlook / iCloud `.ics` feeds from the Android app |
-| `GET /healthz` | None | Lightweight server health probe |
+| `GET /api/weather` | None | Current weather, 4-part daypart & 24h hourly forecast, sunrise/sunset, and 7-day Open-Meteo outlook (`?refresh=1`, `?demo=1`) |
+| `GET / POST / DELETE /api/weather/location` | Bearer token (if set) | Read, geocode/save, or clear the Pi's weather forecast location |
+| `GET /api/printers` | None | Live Bambu Lab LAN telemetry (temps, job progress, AMS filaments; `?demo=1`) |
+| `GET /api/printers/<id>/snapshot.jpg` | None | Cached on-demand X1C RTSPS JPEG camera snapshot |
+| `GET / POST / DELETE /api/printers/config` | Bearer token (if set) | List (redacted), register, or remove Bambu LAN printers in `bambu_printers.json` |
+| `GET /healthz` | None | Lightweight server health & version (`v0.9.0`) probe |
 
 ---
 

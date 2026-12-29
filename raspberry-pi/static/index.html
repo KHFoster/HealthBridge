@@ -1146,12 +1146,434 @@
       font-size: 0.82rem;
     }
 
+    /* Button 5: Bambu X1C Dual-Printer LAN View tuned for 1024 x 600 zero-scroll */
+    main.printers-layout {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .printer-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-height: 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .printer-card.state-printing {
+      border-color: var(--burgundy-border);
+      background: linear-gradient(180deg, rgba(201, 59, 75, 0.08) 0%, var(--surface) 28%);
+    }
+
+    .printer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .printer-ident {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .printer-name {
+      font-size: 1.18rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .printer-model {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .printer-state-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .printer-state-pill.printing {
+      color: #f4b7be;
+      background: var(--burgundy-dim);
+      border-color: var(--burgundy-border);
+    }
+
+    .printer-state-pill.finished {
+      color: #b7e4c7;
+      background: rgba(58, 167, 109, 0.14);
+      border-color: rgba(58, 167, 109, 0.38);
+    }
+
+    .printer-state-pill.finished .dot {
+      background: #52c484;
+      box-shadow: 0 0 8px rgba(82, 196, 132, 0.55);
+    }
+
+    .printer-state-pill.paused {
+      color: var(--accent-strong);
+      background: var(--accent-dim);
+      border-color: rgba(200, 176, 151, 0.35);
+    }
+
+    .printer-state-pill.offline,
+    .printer-state-pill.failed {
+      color: #f28b95;
+      background: rgba(201, 59, 75, 0.12);
+      border-color: rgba(201, 59, 75, 0.35);
+    }
+
+    .printer-top-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 144px;
+      gap: 9px;
+      align-items: stretch;
+      flex-shrink: 0;
+    }
+
+    .printer-cam-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 10px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 62%, #231d1d 0%, #100d0d 85%);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+    }
+
+    .printer-cam-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .printer-cam-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: var(--muted);
+      text-align: center;
+      padding: 12px;
+    }
+
+    .printer-cam-placeholder svg {
+      color: var(--accent);
+      opacity: 0.72;
+    }
+
+    .printer-cam-placeholder span {
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      opacity: 0.78;
+    }
+
+    .printer-cam-badge {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(12, 10, 10, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .printer-temps {
+      display: grid;
+      grid-template-rows: repeat(4, minmax(0, 1fr));
+      gap: 5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .temp-tile {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+    }
+
+    .temp-label {
+      font-size: 0.58rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      line-height: 1.1;
+    }
+
+    .temp-val {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .temp-val span {
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .temp-val.hot {
+      color: var(--accent-strong);
+    }
+
+    .printer-task-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .printer-task-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .printer-task-meta strong {
+      color: var(--accent-strong);
+      font-weight: 700;
+      text-transform: none;
+      letter-spacing: 0.01em;
+    }
+
+    .printer-task-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .printer-task-name {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .printer-task-pct {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--accent-strong);
+      flex-shrink: 0;
+    }
+
+    .printer-prog-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      overflow: hidden;
+    }
+
+    .printer-prog-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--burgundy) 0%, var(--accent) 100%);
+      transition: width 0.35s ease;
+    }
+
+    .printer-prog-fill.finished {
+      background: linear-gradient(90deg, #3aa76d 0%, #68c994 100%);
+    }
+
+    .printer-ams-section {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
+    }
+
+    .printer-ams-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      min-height: 0;
+    }
+
+    .ams-slot {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 8px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 6px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .ams-slot.loaded {
+      border-color: var(--burgundy-border);
+      background: linear-gradient(180deg, rgba(201, 59, 75, 0.14) 0%, var(--surface-alt) 100%);
+    }
+
+    .ams-slot.empty {
+      opacity: 0.48;
+      border-style: dashed;
+    }
+
+    .ams-swatch {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      flex-shrink: 0;
+    }
+
+    .ams-slot-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      margin-top: 2px;
+    }
+
+    .ams-slot-id {
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .ams-slot.loaded .ams-slot-id {
+      color: #f4b7be;
+    }
+
+    .ams-active-tag {
+      font-size: 0.54rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: var(--burgundy);
+      color: #ffffff;
+    }
+
+    .ams-mat {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.15;
+      margin-top: 2px;
+    }
+
+    .ams-sub {
+      font-size: 0.66rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.1;
+    }
+
+    .ams-remain-row {
+      margin-top: auto;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ams-remain-bar {
+      flex: 1;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .ams-remain-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    .ams-remain-pct {
+      font-size: 0.62rem;
+      font-weight: 600;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
     /* Allow scrolling gracefully if opened on a very narrow phone screen */
     @media (max-width: 700px) {
       html, body { overflow: auto; }
       .screen { height: auto; min-height: 100vh; grid-template-rows: auto auto auto; }
       main.dashboard { grid-template-rows: auto auto auto; }
-      main.calendar-layout { grid-template-columns: 1fr; }
+      main.calendar-layout,
+      main.printers-layout { grid-template-columns: 1fr; }
       .grid-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; }
       .grid-charts, .grid-bottom { grid-template-columns: 1fr; }
       .chart-wrap { height: 160px; }
@@ -1298,7 +1720,7 @@
 
     <footer>
       <span id="footerLeft">Auto-refresh every 30s</span>
-      <span id="footerRight">JRP7002 • 1024×600 • Local Pi Server</span>
+      <span id="footerRight">JRP7002 • 1024×600 • Local Pi Server • v0.9.0</span>
     </footer>
   </div>
 
@@ -1323,6 +1745,7 @@
         <span id="clockWeatherSub" class="clock-weather-sub">—</span>
       </div>
     </div>
+    <span id="clockVersion" style="position:fixed;bottom:10px;right:16px;font-size:0.65rem;color:var(--muted);opacity:0.35;font-variant-numeric:tabular-nums;">v0.9.0</span>
   </section>
 
   <!-- Button 4: Google Calendar view (Today + Whole Week) -->
@@ -1387,36 +1810,86 @@
 
     <footer>
       <span id="calFooterLeft">Auto-refresh every 5m • Press D for demo</span>
-      <span id="calFooterRight">JRP7002 • 1024×600 • Calendar &amp; Forecast</span>
+      <span id="calFooterRight">JRP7002 • 1024×600 • Calendar &amp; Forecast • v0.9.0</span>
+    </footer>
+  </div>
+
+  <!-- Button 5: Bambu X1C Dual-Printer LAN View (Celebrimbor & Daedalus) -->
+  <div id="viewPrinters" class="screen hidden">
+    <header>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2.5"></rect>
+            <path d="M7 8h10"></path>
+            <path d="M12 8v5"></path>
+            <path d="M10 13h4l-2 2.5z"></path>
+            <path d="M6 18h12"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>3D Printers</h1>
+          <p id="printersSubtitle">Bambu Lab X1C • Local LAN</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span class="pill">
+          <span id="printersStatusDot" class="dot"></span>
+          <span id="printersStatusText">Loading...</span>
+        </span>
+        <span class="pill" id="printersSyncPill">LAN MQTT</span>
+        <span class="clock"><span id="printersClockTime">--:--</span><span class="clock-date" id="printersClockDate"></span></span>
+      </div>
+    </header>
+
+    <section id="printersEmptyState" class="empty-state hidden">
+      <h2>Connect Your Bambu X1C Printers</h2>
+      <div class="cal-setup-steps">
+        <p>1. Create <code>raspberry-pi/bambu_printers.json</code> (gitignored) with each X1C's <strong>IP</strong>, <strong>Serial Number</strong>, and <strong>8-digit Access Code</strong> (from <em>Settings → WLAN</em>).</p>
+        <p>2. Optional for camera snapshots: enable <strong>LAN Mode Liveview</strong> on each X1C and install <code>ffmpeg</code> on the Pi (<code>sudo apt install ffmpeg</code>).</p>
+        <p>3. Press <strong>D</strong> right now to preview Celebrimbor (AMS 2 Pro) &amp; Daedalus (AMS) in demo mode.</p>
+      </div>
+    </section>
+
+    <main id="printersMain" class="printers-layout hidden"></main>
+
+    <footer>
+      <span id="printersFooterLeft">Live LAN MQTT • Snapshot every 10s • Press D for demo</span>
+      <span id="printersFooterRight">JRP7002 • 1024×600 • Bambu X1C LAN • v0.9.0</span>
     </footer>
   </div>
 
   <!-- Button 1: Screen On/Off overlay -->
   <div id="screenOffOverlay" class="screen-off hidden" aria-hidden="true"></div>
 
-  <!-- Brief non-intrusive toast shown when pressing unassigned buttons (5) -->
+  <!-- Brief non-intrusive toast shown for demo toggle / status alerts -->
   <div id="viewToast" class="view-toast" role="status" aria-live="polite"></div>
 
   <script>
-    // Poll intervals: 30s for Health Connect payloads, 5m for Calendar, 15m for Weather.
+    // Pre-1.0 dashboard UI version; cross-checked against /healthz so partial Pi deploys stand out.
+    const DASHBOARD_VERSION = "0.9.0";
+
+    // Poll intervals: 30s Health, 5m Calendar, 15m Weather, 5s Printers (only when view 5 is active).
     const REFRESH_MS = 30000;
     const CALENDAR_REFRESH_MS = 300000;
     const WEATHER_REFRESH_MS = 900000;
+    const PRINTERS_REFRESH_MS = 5000;
+    const PRINTER_CAM_REFRESH_MS = 10000;
 
     // Physical switch / keyboard button assignments (1-5).
-    // Button 5 is intentionally left open for future assignment.
     const BUTTON_MAP = {
       1: { action: "toggle_screen", label: "Screen On/Off" },
       2: { action: "view", view: "clock", label: "Clock Face" },
       3: { action: "view", view: "health", label: "Health Dashboard" },
       4: { action: "view", view: "calendar", label: "Calendar" },
-      5: { action: "unassigned", label: "Button 5 (Open)" }
+      5: { action: "view", view: "printers", label: "3D Printers" }
     };
 
     const VIEW_IDS = {
       clock: "viewClock",
       health: "viewHealth",
-      calendar: "viewCalendar"
+      calendar: "viewCalendar",
+      printers: "viewPrinters"
     };
 
     const urlParams = new URLSearchParams(window.location.search);
@@ -1424,13 +1897,16 @@
     let screenOff = false;
     let calendarDemoMode = ["1", "true", "yes"].includes((urlParams.get("demo") || "").toLowerCase());
     let calendarLoadedOnce = false;
+    let printersLoadedOnce = false;
     let latestCalendarData = null;
     let latestWeatherData = null;
+    let latestPrintersData = null;
     let toastTimer = null;
     let todayScrollTimer = null;
     let todayScrollPos = 0;
     let todayScrollPhase = "pause-top";
     let todayScrollPauseUntil = 0;
+    let lastPrinterCamTick = 0;
 
     // Color mapping for Health Connect sleep stage enum strings rendered in the stacked bar.
     const STAGE_COLORS = {
@@ -1458,7 +1934,7 @@
       }, 1600);
     }
 
-    /** Switch the visible dashboard view ("health" | "clock" | "calendar") and wake the screen if off. */
+    /** Switch the visible dashboard view ("health" | "clock" | "calendar" | "printers") and wake screen if off. */
     function setView(viewName) {
       if (!VIEW_IDS[viewName]) return;
       activeView = viewName;
@@ -1468,7 +1944,7 @@
       if (screenOff) {
         setScreenOff(false);
       }
-      if (viewName === "clock" || viewName === "calendar") {
+      if (viewName === "clock" || viewName === "calendar" || viewName === "printers") {
         updateClock();
       }
       if (viewName === "calendar") {
@@ -1478,6 +1954,9 @@
         requestAnimationFrame(() => startTodayAutoScroll());
       } else {
         stopTodayAutoScroll();
+      }
+      if (viewName === "printers") {
+        loadPrinters(true);
       }
     }
 
@@ -1489,6 +1968,8 @@
         updateClock();
         if (activeView === "calendar") {
           requestAnimationFrame(() => startTodayAutoScroll());
+        } else if (activeView === "printers") {
+          loadPrinters(true);
         }
       } else {
         stopTodayAutoScroll();
@@ -1530,6 +2011,8 @@
       $("clockDate").textContent = shortDate;
       $("calClockTime").textContent = shortTime;
       $("calClockDate").textContent = shortDate;
+      $("printersClockTime").textContent = shortTime;
+      $("printersClockDate").textContent = shortDate;
 
       const rawHours = now.getHours();
       const hours12 = rawHours % 12 || 12;
@@ -2572,6 +3055,387 @@
       }
     }
 
+    /** Update the 3D Printers header status pill dot color and label. */
+    function setPrintersStatus(state, text) {
+      $("printersStatusDot").className = "dot " + state;
+      $("printersStatusText").textContent = text;
+    }
+
+    /** Format remaining minutes for a Bambu print job ("1h 12m left", "42m left", or "Done"). */
+    function fmtEta(mins, state) {
+      if (state === "FINISHED") return "Complete";
+      if (mins == null || mins <= 0) return state === "PRINTING" ? "Finishing..." : "Idle";
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return h > 0 ? `${h}h ${m}m left` : `${m}m left`;
+    }
+
+    /** Build a sleek SVG schematic X1C bed preview used in Demo Mode or while a live camera snapshot loads. */
+    function printerCamPlaceholderHtml(printer, isDemo) {
+      const label = isDemo
+        ? `${printer.name} • X1C Cam Preview`
+        : printer.cameraAvailable
+          ? "Connecting camera..."
+          : "Camera standby (LAN Liveview / ffmpeg)";
+      const nozzleX = printer.state === "PRINTING" ? 132 : 84;
+      const bedGlow = printer.state === "PRINTING" ? "#c93b4b" : "#c8b097";
+      return `
+        <div class="printer-cam-placeholder">
+          <svg width="160" height="84" viewBox="0 0 220 116" fill="none" aria-hidden="true">
+            <rect x="20" y="10" width="180" height="96" rx="8" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>
+            <line x1="28" y1="30" x2="192" y2="30" stroke="rgba(200,176,151,0.4)" stroke-width="2"/>
+            <rect x="${nozzleX - 14}" y="22" width="28" height="22" rx="4" fill="#1c1818" stroke="#c8b097" stroke-width="1.6"/>
+            <polygon points="${nozzleX - 4},44 ${nozzleX + 4},44 ${nozzleX},51" fill="${bedGlow}"/>
+            <path d="M52 86 L74 64 L146 64 L168 86 Z" fill="rgba(200,176,151,0.08)" stroke="rgba(200,176,151,0.42)" stroke-width="1.4"/>
+            ${printer.state === "PRINTING"
+              ? `<rect x="86" y="54" width="48" height="22" rx="3" fill="rgba(201,59,75,0.28)" stroke="#c93b4b" stroke-width="1.5"/>`
+              : `<rect x="92" y="65" width="36" height="11" rx="2" fill="rgba(200,176,151,0.2)" stroke="#c8b097" stroke-width="1.3"/>`}
+          </svg>
+          <span>${label}</span>
+        </div>
+      `;
+    }
+
+    /** Refresh static JPEG camera images in place without flashing when Button 5 is visible. */
+    function refreshPrinterSnapshots(force = false) {
+      if (activeView !== "printers" || screenOff || !latestPrintersData || latestPrintersData.demo) return;
+      const now = Date.now();
+      if (!force && (now - lastPrinterCamTick) < PRINTER_CAM_REFRESH_MS) return;
+      lastPrinterCamTick = now;
+
+      const printers = Array.isArray(latestPrintersData.printers) ? latestPrintersData.printers : [];
+      printers.forEach((p) => {
+        if (!p.cameraAvailable || !p.snapshotUrl) return;
+        const box = document.getElementById(`printerCam-${p.id}`);
+        if (!box) return;
+        const preload = new Image();
+        preload.onload = () => {
+          let img = box.querySelector("img.printer-cam-img");
+          if (!img) {
+            const ph = box.querySelector(".printer-cam-placeholder");
+            if (ph) ph.remove();
+            img = document.createElement("img");
+            img.className = "printer-cam-img";
+            img.alt = `${p.name} live camera`;
+            box.insertBefore(img, box.firstChild);
+          }
+          img.src = preload.src;
+        };
+        preload.src = `${p.snapshotUrl}?t=${now}`;
+      });
+    }
+
+    /** Render Celebrimbor & Daedalus side-by-side cards into `#viewPrinters`. */
+    function renderPrinters(data) {
+      if (!data || !data.configured || !Array.isArray(data.printers) || data.printers.length === 0) {
+        $("printersEmptyState").classList.remove("hidden");
+        $("printersMain").classList.add("hidden");
+        setPrintersStatus("stale", "Setup Needed");
+        $("printersSyncPill").textContent = "No Printers";
+        $("printersSubtitle").textContent = "Add Celebrimbor & Daedalus in bambu_printers.json";
+        return;
+      }
+
+      $("printersEmptyState").classList.add("hidden");
+      $("printersMain").classList.remove("hidden");
+
+      const printers = data.printers;
+      const names = printers.map((p) => p.name).join(" & ");
+      const printingCount = printers.filter((p) => p.state === "PRINTING").length;
+      const onlineCount = printers.filter((p) => p.connected).length;
+
+      if (data.demo) {
+        setPrintersStatus("stale", "Demo Mode");
+        $("printersSyncPill").textContent = "Sample Data";
+        $("printersSubtitle").textContent = `${names} • Demo Preview (press D for live)`;
+      } else if (onlineCount === 0) {
+        setPrintersStatus("error", "Offline");
+        $("printersSyncPill").textContent = "0 Online";
+        $("printersSubtitle").textContent = `${names} • Local LAN`;
+      } else {
+        setPrintersStatus("live", printingCount > 0 ? `${printingCount} Printing` : `${onlineCount}/${printers.length} Online`);
+        $("printersSyncPill").textContent = data.lastUpdateAt ? `Updated ${fmtRelative(data.lastUpdateAt)}` : "LAN MQTT";
+        $("printersSubtitle").textContent = `${names} • Local LAN`;
+      }
+
+      const main = $("printersMain");
+      // Preserve existing live <img> elements across 5s telemetry updates so snapshots never flicker.
+      const savedImgs = {};
+      main.querySelectorAll("[data-printer-cam]").forEach((el) => {
+        const img = el.querySelector("img.printer-cam-img");
+        if (img && img.src) savedImgs[el.dataset.printerCam] = img.src;
+      });
+
+      main.innerHTML = "";
+      printers.slice(0, 2).forEach((p) => {
+        const stateKey = (p.state || "IDLE").toLowerCase();
+        const card = document.createElement("section");
+        card.className = `printer-card state-${stateKey}`;
+
+        // 1. Header: Printer Name + Model/AMS + State Pill
+        const head = document.createElement("div");
+        head.className = "printer-head";
+        const ident = document.createElement("div");
+        ident.className = "printer-ident";
+        const nameEl = document.createElement("div");
+        nameEl.className = "printer-name";
+        nameEl.textContent = p.name;
+        const modelEl = document.createElement("span");
+        modelEl.className = "printer-model";
+        modelEl.textContent = `${p.model || "X1C"}${p.amsModel ? ` • ${p.amsModel}` : ""}`;
+        ident.appendChild(nameEl);
+        ident.appendChild(modelEl);
+
+        const statePill = document.createElement("span");
+        statePill.className = `printer-state-pill ${stateKey}`;
+        const dot = document.createElement("span");
+        dot.className = "dot " + (
+          p.state === "PRINTING" ? "live"
+            : p.state === "FINISHED" ? "live"
+            : p.state === "PAUSED" ? "stale"
+            : p.state === "OFFLINE" || p.state === "FAILED" ? "error" : ""
+        );
+        statePill.appendChild(dot);
+        statePill.appendChild(document.createTextNode(p.state || "IDLE"));
+
+        head.appendChild(ident);
+        head.appendChild(statePill);
+        card.appendChild(head);
+
+        // 2. Top row: 16:9 Camera Snapshot + 4-row Live Temps stack
+        const topRow = document.createElement("div");
+        topRow.className = "printer-top-row";
+
+        const camBox = document.createElement("div");
+        camBox.className = "printer-cam-box";
+        camBox.id = `printerCam-${p.id}`;
+        camBox.dataset.printerCam = p.id;
+        if (!data.demo && savedImgs[p.id]) {
+          const img = document.createElement("img");
+          img.className = "printer-cam-img";
+          img.alt = `${p.name} live camera`;
+          img.src = savedImgs[p.id];
+          camBox.appendChild(img);
+        } else {
+          camBox.innerHTML = printerCamPlaceholderHtml(p, data.demo);
+        }
+        const camBadge = document.createElement("span");
+        camBadge.className = "printer-cam-badge";
+        camBadge.textContent = data.demo ? "DEMO CAM" : (p.cameraAvailable ? "LIVE SNAPSHOT" : "CAM OFF");
+        camBox.appendChild(camBadge);
+
+        const temps = p.temps || {};
+        const ams = p.ams || {};
+        const tempsCol = document.createElement("div");
+        tempsCol.className = "printer-temps";
+
+        const addTempTile = (label, primary, secondary, isHot) => {
+          const tile = document.createElement("div");
+          tile.className = "temp-tile";
+          const lbl = document.createElement("div");
+          lbl.className = "temp-label";
+          lbl.textContent = label;
+          const val = document.createElement("div");
+          val.className = "temp-val" + (isHot ? " hot" : "");
+          val.textContent = primary;
+          if (secondary) {
+            const sp = document.createElement("span");
+            sp.textContent = ` ${secondary}`;
+            val.appendChild(sp);
+          }
+          tile.appendChild(lbl);
+          tile.appendChild(val);
+          tempsCol.appendChild(tile);
+        };
+
+        addTempTile(
+          "Nozzle",
+          temps.nozzle != null ? `${temps.nozzle}°` : "—",
+          temps.nozzleTarget != null ? `/ ${temps.nozzleTarget}°C` : "",
+          temps.nozzle != null && temps.nozzle >= 150
+        );
+        addTempTile(
+          "Bed",
+          temps.bed != null ? `${temps.bed}°` : "—",
+          temps.bedTarget != null ? `/ ${temps.bedTarget}°C` : "",
+          temps.bed != null && temps.bed >= 45
+        );
+        addTempTile(
+          "Chamber",
+          temps.chamber != null ? `${temps.chamber}°C` : "—",
+          "",
+          false
+        );
+        const amsParts = [];
+        if (ams.tempC != null) amsParts.push(`${ams.tempC}°C`);
+        if (ams.humidityPct != null) amsParts.push(`${ams.humidityPct}% RH`);
+        addTempTile(
+          p.amsModel || "AMS",
+          amsParts.length ? amsParts[0] : "—",
+          amsParts.length > 1 ? `• ${amsParts[1]}` : "",
+          false
+        );
+
+        topRow.appendChild(camBox);
+        topRow.appendChild(tempsCol);
+        card.appendChild(topRow);
+
+        // 3. Current / Last Task + Progress Bar
+        const taskBox = document.createElement("div");
+        taskBox.className = "printer-task-box";
+
+        const taskMeta = document.createElement("div");
+        taskMeta.className = "printer-task-meta";
+        const tLbl = document.createElement("span");
+        tLbl.textContent = p.taskLabel || "LAST TASK";
+        const tStats = document.createElement("strong");
+        const statParts = [];
+        if (p.layerNum != null && p.totalLayers != null && p.totalLayers > 0) {
+          statParts.push(`Layer ${p.layerNum} / ${p.totalLayers}`);
+        }
+        statParts.push(fmtEta(p.remainingMin, p.state));
+        tStats.textContent = statParts.join(" • ");
+        taskMeta.appendChild(tLbl);
+        taskMeta.appendChild(tStats);
+
+        const taskRow = document.createElement("div");
+        taskRow.className = "printer-task-row";
+        const tName = document.createElement("div");
+        tName.className = "printer-task-name";
+        tName.textContent = p.taskName || "No recent print";
+        const tPct = document.createElement("div");
+        tPct.className = "printer-task-pct";
+        const pctVal = p.progressPct != null ? Math.max(0, Math.min(100, Number(p.progressPct))) : 0;
+        tPct.textContent = p.progressPct != null ? `${pctVal}%` : "—";
+        taskRow.appendChild(tName);
+        taskRow.appendChild(tPct);
+
+        const progTrack = document.createElement("div");
+        progTrack.className = "printer-prog-track";
+        const progFill = document.createElement("div");
+        progFill.className = "printer-prog-fill" + (p.state === "FINISHED" ? " finished" : "");
+        progFill.style.width = `${pctVal}%`;
+        progTrack.appendChild(progFill);
+
+        taskBox.appendChild(taskMeta);
+        taskBox.appendChild(taskRow);
+        taskBox.appendChild(progTrack);
+        card.appendChild(taskBox);
+
+        // 4. AMS 4-Slot Filament Tray
+        const amsSection = document.createElement("div");
+        amsSection.className = "printer-ams-section";
+        const amsHead = document.createElement("div");
+        amsHead.className = "card-label";
+        const amsTitle = document.createElement("span");
+        amsTitle.textContent = `${p.amsModel || "AMS"} Filaments`;
+        const amsActive = document.createElement("span");
+        amsActive.textContent = ams.activeTray ? `Active: ${ams.activeTray}` : "Standby";
+        amsHead.appendChild(amsTitle);
+        amsHead.appendChild(amsActive);
+
+        const amsGrid = document.createElement("div");
+        amsGrid.className = "printer-ams-grid";
+        const trays = Array.isArray(ams.trays) ? ams.trays : [];
+        trays.slice(0, 4).forEach((tr) => {
+          const slot = document.createElement("div");
+          slot.className = "ams-slot" + (tr.loaded ? " loaded" : "") + (tr.empty ? " empty" : "");
+
+          const swatch = document.createElement("div");
+          swatch.className = "ams-swatch";
+          swatch.style.background = tr.empty ? "transparent" : (tr.colorHex || "#4B4340");
+
+          const sTop = document.createElement("div");
+          sTop.className = "ams-slot-top";
+          const sId = document.createElement("span");
+          sId.className = "ams-slot-id";
+          sId.textContent = tr.slot;
+          sTop.appendChild(sId);
+          if (tr.loaded) {
+            const tag = document.createElement("span");
+            tag.className = "ams-active-tag";
+            tag.textContent = "USE";
+            sTop.appendChild(tag);
+          }
+
+          const mat = document.createElement("div");
+          mat.className = "ams-mat";
+          mat.textContent = tr.type || "Empty";
+
+          const sub = document.createElement("div");
+          sub.className = "ams-sub";
+          sub.textContent = tr.empty ? "No spool" : (tr.subBrand || tr.colorHex || "");
+
+          slot.appendChild(swatch);
+          slot.appendChild(sTop);
+          slot.appendChild(mat);
+          slot.appendChild(sub);
+
+          if (!tr.empty && tr.remainPct != null) {
+            const remRow = document.createElement("div");
+            remRow.className = "ams-remain-row";
+            const bar = document.createElement("div");
+            bar.className = "ams-remain-bar";
+            const fill = document.createElement("div");
+            fill.className = "ams-remain-fill";
+            fill.style.width = `${Math.max(0, Math.min(100, tr.remainPct))}%`;
+            bar.appendChild(fill);
+            const pctTxt = document.createElement("span");
+            pctTxt.className = "ams-remain-pct";
+            pctTxt.textContent = `${tr.remainPct}%`;
+            remRow.appendChild(bar);
+            remRow.appendChild(pctTxt);
+            slot.appendChild(remRow);
+          }
+          amsGrid.appendChild(slot);
+        });
+
+        amsSection.appendChild(amsHead);
+        amsSection.appendChild(amsGrid);
+        card.appendChild(amsSection);
+        main.appendChild(card);
+      });
+
+      $("printersFooterLeft").textContent = data.demo
+        ? "Demo Mode • Celebrimbor (AMS 2 Pro) & Daedalus (AMS) • Press D for live"
+        : `Updated ${new Date().toLocaleTimeString()} • Live LAN MQTT • Snapshot every 10s`;
+    }
+
+    /** Fetch Bambu X1C printer status from `/api/printers` and refresh snapshots if Button 5 is visible. */
+    async function loadPrinters(forceCam = false) {
+      try {
+        const url = "/api/printers" + (calendarDemoMode ? "?demo=1" : "");
+        const res = await fetch(url, { cache: "no-store" });
+        const data = await res.json();
+        printersLoadedOnce = true;
+        latestPrintersData = data;
+        renderPrinters(data);
+        refreshPrinterSnapshots(forceCam);
+      } catch (err) {
+        setPrintersStatus("error", "Offline");
+        $("printersFooterLeft").textContent = `Printer server unreachable: ${err.message}`;
+      }
+    }
+
+    /** Fetch `/healthz` to stamp version labels and flag UI/server version mismatches on partial deploys. */
+    async function loadVersionBadge() {
+      let label = `v${DASHBOARD_VERSION}`;
+      try {
+        const res = await fetch("/healthz", { cache: "no-store" });
+        const info = await res.json();
+        if (info && info.version && info.version !== DASHBOARD_VERSION) {
+          label = `UI v${DASHBOARD_VERSION} / API v${info.version}`;
+        }
+      } catch (_err) {
+        // Keep static UI version label if offline
+      }
+      $("footerRight").textContent = `JRP7002 • 1024×600 • Local Pi Server • ${label}`;
+      $("calFooterRight").textContent = `JRP7002 • 1024×600 • Calendar & Forecast • ${label}`;
+      $("printersFooterRight").textContent = `JRP7002 • 1024×600 • Bambu X1C LAN • ${label}`;
+      const clockVer = $("clockVersion");
+      if (clockVer) clockVer.textContent = label;
+    }
+
     // Keyboard controls for local testing & USB keyboard fallback:
     // Keys 1-5 map directly to Cherry MX buttons 1-5; R refreshes data; D toggles Demo mode.
     document.addEventListener("keydown", (e) => {
@@ -2581,20 +3445,23 @@
         return;
       }
       if (e.key === "r" || e.key === "R") {
+        loadVersionBadge();
         loadDashboard();
         loadCalendar(true);
         loadWeather(true);
+        if (activeView === "printers") loadPrinters(true);
         return;
       }
-      if ((e.key === "d" || e.key === "D") && (activeView === "calendar" || activeView === "clock") && !screenOff) {
+      if ((e.key === "d" || e.key === "D") && (activeView === "calendar" || activeView === "clock" || activeView === "printers") && !screenOff) {
         calendarDemoMode = !calendarDemoMode;
-        showToast(calendarDemoMode ? "Demo Mode ON (Calendar + Weather)" : "Live Mode");
+        showToast(calendarDemoMode ? "Demo Mode ON" : "Live Mode");
         loadCalendar(true);
         loadWeather(true);
+        if (activeView === "printers" || printersLoadedOnce) loadPrinters(true);
       }
     });
 
-    // Optional URL query override for direct local previewing: ?view=clock | ?view=health | ?view=calendar | ?view=off
+    // Optional URL query override for direct local previewing: ?view=clock | ?view=health | ?view=calendar | ?view=printers | ?view=off
     const initialView = (urlParams.get("view") || "").toLowerCase();
     if (initialView === "off") {
       setView("health");
@@ -2605,17 +3472,23 @@
       setView("health");
     }
 
-    // Kick off 1-second clock updates (skipped while screen is off), 30s health, 5m calendar, and 15m weather polling.
+    // Kick off 1s clock updates (skipped while screen is off), 30s health, 5m calendar, 15m weather, and 5s printers (only when visible).
     updateClock();
     setInterval(() => {
       if (!screenOff) updateClock();
     }, 1000);
+    loadVersionBadge();
     loadDashboard();
     setInterval(loadDashboard, REFRESH_MS);
     loadCalendar(false);
     setInterval(() => loadCalendar(false), CALENDAR_REFRESH_MS);
     loadWeather(false);
     setInterval(() => loadWeather(false), WEATHER_REFRESH_MS);
+    setInterval(() => {
+      if (activeView === "printers" && !screenOff) {
+        loadPrinters(false);
+      }
+    }, PRINTERS_REFRESH_MS);
   </script>
 </body>
 </html>

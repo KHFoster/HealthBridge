@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<!--
+  HealthBridge Internal 5V Power Wiring Diagram
+  Matches the flat orthographic schematic styling of wiring_diagram.html (switch handwiring).
+  Shows rear USB-C input (Adafruit #4090) star-splitting via 22 AWG stranded wire (McMaster 8675T4)
+  to two slim DIY Micro-USB B plugs (Adafruit #1826) powering the Raspberry Pi 3 and JRP7002 7" display.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>HealthBridge Internal 5V Power Wiring Diagram</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1120px;
+    height: 820px;
+    overflow: hidden;
+    background: #ffffff;
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+    color: #222222;
+  }
+  svg { width: 1120px; height: 820px; display: block; }
+</style>
+</head>
+<body>
+<svg id="diagram" viewBox="0 0 1120 820" xmlns="http://www.w3.org/2000/svg">
+  <!-- Clean white sheet & SiCK-68-style flat header strip -->
+  <rect width="1120" height="820" fill="#ffffff"/>
+  <rect x="0" y="0" width="1120" height="44" fill="#dfdfdf"/>
+  <rect x="4" y="4" width="1112" height="812" fill="none" stroke="#cfcfcf" stroke-width="2"/>
+
+  <text x="28" y="29" font-size="16" font-weight="800" fill="#555555" letter-spacing="0.6">HEALTHBRIDGE INTERNAL 5V POWER WIRING — PI 3 &amp; JRP7002</text>
+  <text x="1092" y="29" font-size="13.5" font-weight="700" font-style="italic" fill="#666666" text-anchor="end">v1 • Star-Split 5V / 3A • 22 AWG (8675T4)</text>
+
+  <!-- Layers populated cleanly via script -->
+  <g id="layer-backdrop"></g>
+  <g id="layer-boards"></g>
+  <g id="layer-wires"></g>
+  <g id="layer-labels"></g>
+  <g id="layer-legend"></g>
+</svg>
+
+<script>
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs = {}, text = null) => {
+    const node = document.createElementNS(NS, tag);
+    Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, String(v)));
+    if (text !== null) node.textContent = text;
+    return node;
+  };
+
+  const gBg = document.getElementById("layer-backdrop");
+  const gBoards = document.getElementById("layer-boards");
+  const gWires = document.getElementById("layer-wires");
+  const gLabels = document.getElementById("layer-labels");
+  const gLegend = document.getElementById("layer-legend");
+
+  const RED = "#d62828";
+  const BLK = "#1f1f1f";
+  const GOLD = "#d4af37";
+  const MUTED = "#6b6b6b";
+
+  // Helper to draw crisp orthogonal polyline with subtle white halo under crossings
+  const drawWire = (pts, color, width = 3.4, halo = false) => {
+    const pointsStr = pts.map(([x, y]) => `${x},${y}`).join(" ");
+    if (halo) {
+      gWires.appendChild(el("polyline", {
+        points: pointsStr,
+        fill: "none",
+        stroke: "#ffffff",
+        "stroke-width": width + 3.2,
+        "stroke-linejoin": "round",
+        "stroke-linecap": "round"
+      }));
+    }
+    gWires.appendChild(el("polyline", {
+      points: pointsStr,
+      fill: "none",
+      stroke: color,
+      "stroke-width": width,
+      "stroke-linejoin": "round",
+      "stroke-linecap": "round"
+    }));
+  };
+
+  // ================= 1. REAR ENCLOSURE WALL + EXTERNAL 5V/3A USB-C PSU =================
+  // Subtle dashed enclosure rear wall line passing through Adafruit #4090 USB-C opening
+  gBg.appendChild(el("line", {
+    x1: 280, y1: 102, x2: 840, y2: 102,
+    stroke: "#b0b0b0", "stroke-width": 2, "stroke-dasharray": "7 5"
+  }));
+  gBg.appendChild(el("text", {
+    x: 284, y: 95, "font-size": 10.5, "font-weight": 700, fill: "#7a7a7a"
+  }, "REAR ENCLOSURE WALL"));
+
+  // External 5V 3A USB-C PSU badge feeding into #4090 from above
+  gBoards.appendChild(el("rect", {
+    x: 454, y: 56, width: 212, height: 32, rx: 6,
+    fill: "#f0f0f0", stroke: "#8f8f8f", "stroke-width": 1.4
+  }));
+  gBoards.appendChild(el("text", {
+    x: 560, y: 76, "font-size": 12, "font-weight": 800, fill: "#2a2a2a", "text-anchor": "middle"
+  }, "5V / 3A USB-C Power Supply"));
+
+  // Small arrow from PSU into USB-C receptacle
+  gBoards.appendChild(el("line", {
+    x1: 560, y1: 88, x2: 560, y2: 105,
+    stroke: "#444444", "stroke-width": 2.4
+  }));
+  gBoards.appendChild(el("polygon", {
+    points: "554,101 566,101 560,109", fill: "#444444"
+  }));
+
+  // ================= 2. ADAFRUIT #4090 USB-C BREAKOUT BOARD =================
+  // Drawn centered at x=560, y=110..216 (enlarged flat detail so all 8 pads & labels are crystal clear)
+  const b4090X = 420;
+  const b4090Y = 116;
+  const b4090W = 280;
+  const b4090H = 98;
+
+  // Breakout PCB (classic Adafruit matte black/charcoal PCB)
+  gBoards.appendChild(el("rect", {
+    x: b4090X, y: b4090Y, width: b4090W, height: b4090H, rx: 10,
+    fill: "#262a2e", stroke: "#111315", "stroke-width": 1.8
+  }));
+
+  // USB-C metal receptacle shell centered at top edge
+  gBoards.appendChild(el("rect", {
+    x: 560 - 44, y: b4090Y - 8, width: 88, height: 34, rx: 4,
+    fill: "#c8cfd4", stroke: "#5c646a", "stroke-width": 1.5
+  }));
+  gBoards.appendChild(el("text", {
+    x: 560, y: b4090Y + 13, "font-size": 10.5, "font-weight": 800, fill: "#222222", "text-anchor": "middle"
+  }, "USB-C IN"));
+
+  // Two M2 mounting holes on left & right wings
+  [b4090X + 20, b4090X + b4090W - 20].forEach((mx) => {
+    gBoards.appendChild(el("circle", { cx: mx, cy: b4090Y + 28, r: 9.5, fill: GOLD, stroke: "#9c7e1e", "stroke-width": 1.2 }));
+    gBoards.appendChild(el("circle", { cx: mx, cy: b4090Y + 28, r: 5.2, fill: "#ffffff" }));
+  });
+
+  // Onboard 5.1k CC pull-down resistors indicator
+  gBoards.appendChild(el("text", {
+    x: 560, y: b4090Y + 48, "font-size": 10, "font-weight": 700, fill: "#d5dce0", "text-anchor": "middle"
+  }, "Adafruit #4090 • Downstream USB-C (2× 5.1kΩ CC)"));
+
+  // 8 through-hole pads along bottom row: GND, VBUS, SBU2, CC1, D-, D+, SBU1, CC2
+  const pads4090 = [
+    { label: "GND",  active: true,  color: BLK },
+    { label: "VBUS", active: true,  color: RED },
+    { label: "SBU2", active: false, color: "#888888" },
+    { label: "CC1",  active: false, color: "#888888" },
+    { label: "D-",   active: false, color: "#888888" },
+    { label: "D+",   active: false, color: "#888888" },
+    { label: "SBU1", active: false, color: "#888888" },
+    { label: "CC2",  active: false, color: "#888888" },
+  ];
+
+  const padStartX = b4090X + 26;
+  const padPitch = 32.5;
+  const padY4090 = b4090Y + b4090H - 18;
+  const padPos4090 = {};
+
+  pads4090.forEach((p, idx) => {
+    const px = padStartX + idx * padPitch;
+    padPos4090[p.label] = { x: px, y: padY4090 };
+
+    // Silkscreen label above pad
+    gBoards.appendChild(el("text", {
+      x: px, y: padY4090 - 13,
+      "font-size": 9.5, "font-weight": p.active ? 800 : 600,
+      fill: p.active ? "#ffffff" : "#8b949a",
+      "text-anchor": "middle"
+    }, p.label));
+
+    // Gold plated ring + inner hole / active colored pad
+    gBoards.appendChild(el("circle", {
+      cx: px, cy: padY4090, r: 7.5,
+      fill: p.active ? p.color : "#3a4046",
+      stroke: p.active ? GOLD : "#7b8288",
+      "stroke-width": p.active ? 2.2 : 1.3
+    }));
+    gBoards.appendChild(el("circle", {
+      cx: px, cy: padY4090, r: 3.1,
+      fill: "#ffffff"
+    }));
+  });
+
+  // Unused pads bracket note on right of #4090
+  const ncX1 = padPos4090["SBU2"].x - 8;
+  const ncX2 = padPos4090["CC2"].x + 8;
+  gLabels.appendChild(el("path", {
+    d: `M ${ncX1} ${padY4090 + 13} L ${ncX1} ${padY4090 + 18} L ${ncX2} ${padY4090 + 18} L ${ncX2} ${padY4090 + 13}`,
+    fill: "none", stroke: "#9a9a9a", "stroke-width": 1.3
+  }));
+  gLabels.appendChild(el("text", {
+    x: (ncX1 + ncX2) / 2, y: padY4090 + 31,
+    "font-size": 10, "font-weight": 700, fill: "#7a7a7a", "text-anchor": "middle"
+  }, "Leave NC (Not Connected)"));
+
+  // Side callout on right of #4090
+  gLabels.appendChild(el("text", {
+    x: b4090X + b4090W + 16, y: b4090Y + 34,
+    "font-size": 12.5, "font-weight": 800, fill: "#222222"
+  }, "Power Input Breakout"));
+  gLabels.appendChild(el("text", {
+    x: b4090X + b4090W + 16, y: b4090Y + 51,
+    "font-size": 11, "font-weight": 600, fill: MUTED
+  }, "Adafruit #4090 (DigiKey 1528-2873-ND)"));
+  gLabels.appendChild(el("text", {
+    x: b4090X + b4090W + 16, y: b4090Y + 67,
+    "font-size": 10.5, fill: MUTED
+  }, "Solder 2× 22 AWG leads directly to"));
+  gLabels.appendChild(el("text", {
+    x: b4090X + b4090W + 16, y: b4090Y + 81,
+    "font-size": 10.5, fill: MUTED
+  }, "VBUS (+5V) and GND (parallel star-split)."));
+
+  // ================= 3. TWO ADAFRUIT #1826 MICRO-USB B PLUGS (3-PAD SIDE DETAIL) =================
+  // Draws a clean flat schematic detail of Adafruit #1826 showing Pin 1 (VBUS), Pin 3 (D+ NC), Pin 5 (GND)
+  const drawMicroUsbPlug = (cx, topY, branchTitle, branchSub) => {
+    const bodyW = 148;
+    const bodyH = 66;
+    const bx = cx - bodyW / 2;
+
+    // Label to the side / above
+    gLabels.appendChild(el("text", {
+      x: cx, y: topY - 22, "font-size": 12, "font-weight": 800, fill: "#222222", "text-anchor": "middle"
+    }, branchTitle));
+    gLabels.appendChild(el("text", {
+      x: cx, y: topY - 7, "font-size": 10.5, "font-weight": 600, fill: MUTED, "text-anchor": "middle"
+    }, branchSub));
+
+    // Snap-on slim plastic shell outline (dashed)
+    gBoards.appendChild(el("rect", {
+      x: bx - 6, y: topY - 2, width: bodyW + 12, height: bodyH + 10, rx: 8,
+      fill: "#f5f5f5", stroke: "#b5b5b5", "stroke-width": 1.2, "stroke-dasharray": "4 3"
+    }));
+
+    // Internal mini PCB inside #1826
+    gBoards.appendChild(el("rect", {
+      x: bx, y: topY + 4, width: bodyW, height: bodyH - 4, rx: 5,
+      fill: "#2e5c3e", stroke: "#1b3a26", "stroke-width": 1.4
+    }));
+
+    // Micro-USB B metal plug nose pointing DOWN toward target port
+    gBoards.appendChild(el("rect", {
+      x: cx - 26, y: topY + bodyH, width: 52, height: 22, rx: 2,
+      fill: "#c8cfd4", stroke: "#5c646a", "stroke-width": 1.4
+    }));
+    gBoards.appendChild(el("text", {
+      x: cx, y: topY + bodyH + 14.5, "font-size": 9, "font-weight": 800, fill: "#222222", "text-anchor": "middle"
+    }, "MICRO-B"));
+
+    // 3 solder pads on the 3-pad side: Pin 1 (VBUS, left), Pin 3 (D+, middle NC), Pin 5 (GND, right)
+    const p1x = cx - 44;
+    const p3x = cx;
+    const p5x = cx + 44;
+    const padY = topY + 23;
+
+    const pads = [
+      { x: p1x, num: "Pin 1", name: "+5V", color: RED, active: true },
+      { x: p3x, num: "Pin 3", name: "D+ (NC)", color: "#7f9687", active: false },
+      { x: p5x, num: "Pin 5", name: "GND", color: BLK, active: true },
+    ];
+
+    pads.forEach((p) => {
+      // Rectangular gold solder pad
+      gBoards.appendChild(el("rect", {
+        x: p.x - 11, y: padY - 8, width: 22, height: 16, rx: 3,
+        fill: p.active ? p.color : "#4d6b58",
+        stroke: p.active ? GOLD : "#7e9988",
+        "stroke-width": p.active ? 2 : 1.1
+      }));
+      gBoards.appendChild(el("text", {
+        x: p.x, y: padY + 21, "font-size": 9.5, "font-weight": p.active ? 800 : 600,
+        fill: p.active ? "#ffffff" : "#a9c2b2", "text-anchor": "middle"
+      }, p.num));
+      gBoards.appendChild(el("text", {
+        x: p.x, y: padY + 33, "font-size": 8.5, "font-weight": 700,
+        fill: p.active ? "#e8f3eb" : "#89a694", "text-anchor": "middle"
+      }, p.name));
+    });
+
+    // Note on reverse side pads
+    gLabels.appendChild(el("text", {
+      x: cx + bodyW / 2 + 12, y: topY + 32,
+      "font-size": 9.5, "font-weight": 700, fill: "#666666"
+    }, "3-Pad Side Shown"));
+    gLabels.appendChild(el("text", {
+      x: cx + bodyW / 2 + 12, y: topY + 45,
+      "font-size": 9, fill: "#808080"
+    }, "Reverse side: Pin 2 (D-)"));
+    gLabels.appendChild(el("text", {
+      x: cx + bodyW / 2 + 12, y: topY + 57,
+      "font-size": 9, fill: "#808080"
+    }, "& Pin 4 (ID) — leave NC"));
+
+    return {
+      vbus: { x: p1x, y: padY - 8 },
+      gnd:  { x: p5x, y: padY - 8 },
+      noseBottom: { x: cx, y: topY + bodyH + 22 }
+    };
+  };
+
+  const plugLeft = drawMicroUsbPlug(204, 308, "Adafruit #1826 — Plug A", "Micro-USB B Male → Raspberry Pi 3");
+  const plugRight = drawMicroUsbPlug(736, 308, "Adafruit #1826 — Plug B", "Micro-USB B Male → JRP7002 Display");
+
+  // ================= 4. RASPBERRY PI 3 MODEL B / B+ (BOTTOM LEFT, TRUE 85×56 PROPORTION) =================
+  // Same authentic green board styling as switch-wiring-diagram.png, scaled at 5.2 px/mm (442 x 291.2 px)
+  const S = 5.2;
+  const mm = (v) => v * S;
+  const piX = 56;
+  const piY = 446;
+  const piW = mm(85.0);
+  const piH = mm(56.0);
+  const px = (xMm) => piX + mm(xMm);
+  const py = (yMm) => piY + mm(yMm);
+
+  // Pi 3 PCB oriented so the bottom edge (PWR + HDMI) faces UP toward Plug A for zero wire crossings!
+  // Let's keep standard Top View (PWR at bottom-left? Wait: if we orient Pi 3 rotated 180° OR keep standard Top View
+  // and place PWR at top-left so the plug drops straight into PWR cleanly — rotating 180° puts PWR on top-right
+  // or keeping standard Top View with PWR on bottom means cable loops under).
+  // Actually: flipping Pi 3 180° (top-down rotated 180°: PWR at top-right, GPIO at bottom) OR mirroring? Never mirror!
+  // Wait: in standard Top View (same as switch-wiring-diagram.png!), PWR is at bottom-left (x=10.6 mm from left, y=56 mm).
+  // If we rotate Pi 3 90° clockwise OR keep Top View and route a clean dashed "Plugs into PWR" arrow — wait:
+  // If we rotate the Pi 3 180° (Top View, rotated 180° — totally physically accurate, just rotated on the bench!):
+  // Then PWR is on the TOP edge (x = 85 - 10.6 = 74.4 mm? Wait: left-to-right on bottom edge is PWR(10.6), HDMI(32.0), A/V(53.5),
+  // so rotated 180° top edge left-to-right is A/V(31.5), HDMI(53.0), PWR(74.4) — and USB/ETH on left!).
+  // OR EVEN CLEANER: Keep the EXACT same upright Top View as switch-wiring-diagram.png so it's 100% instantly recognizable,
+  // and show Plug A plugging cleanly into the bottom-left PWR port from the left/bottom OR put Pi 3 with PWR on the top edge?
+  // Let's check: Plug A is at x=204, y=308..396. If Pi 3 is upright (y=446..737) with PWR at bottom edge (y=737), Plug A is above it!
+  // Wait: if we put Plug A at x=111 (directly above Pi 3's top-left? No, PWR is on the bottom edge of an upright Pi 3!).
+  // Wait — in our 3D enclosure, the Pi 3 is mounted with PWR & HDMI facing the JRP7002 / top or bottom!
+  // Rotating the Pi 3 180° (still Top View, zero mirroring, clearly labeled "Top View — Rotated 180°") puts:
+  //   - PWR Micro-USB right on the TOP edge (x = piX + mm(74.4)) -> wait, Plug A can sit DIRECTLY ABOVE PWR!
+  //   - HDMI right beside PWR on the TOP edge (x = piX + mm(53.0))!
+  //   - GPIO 40-pin header along the BOTTOM edge (completely out of the way of power wiring)!
+  // Let's verify 180° rotation coordinates on an 85 x 56 mm Pi 3 (100% mathematically rigid rotation: x' = 85 - x, y' = 56 - y):
+  //   - Mounting holes: (3.5, 3.5), (61.5, 3.5), (3.5, 52.5), (61.5, 52.5) -> rotated 180°:
+  //     (81.5, 52.5), (23.5, 52.5), (81.5, 3.5), (23.5, 3.5)
+  //   - Top edge ports (originally bottom edge y=56):
+  //     - PWR Micro-USB: x' = 85 - 10.6 = 74.4 mm, y' = 0 mm
+  //     - HDMI:          x' = 85 - 32.0 = 53.0 mm, y' = 0 mm
+  //     - A/V 3.5mm:     x' = 85 - 53.5 = 31.5 mm, y' = 0 mm
+  //   - Left edge ports (originally right edge x=85):
+  //     - Ethernet: y' = 56 - 45.75 = 10.25 mm (top-left)
+  //     - USB 2.0:  y' = 56 - 27.0 = 29.0 mm (mid-left)
+  //     - USB 2.0:  y' = 56 - 9.0  = 47.0 mm (bot-left)
+  //   - GPIO 40-pin header: originally x=7.1..57.9, y=1.0..6.0 -> rotated 180°: x'=27.1..77.9, y'=50.0..55.0 (bottom edge!)
+  //   - BCM2837 SoC: x'=55.5, y'=26.5 mm
+  // OH! THAT IS SO CLEAN!! Plug A sits at x = piX + mm(74.4) = 56 + 386.9 = 442.9? Wait — let's check left/right spacing!
+  // If Pi 3 sits at piX = 56 (width 442 -> x=56..498), then:
+  //   - Pi 3 PWR port is at x = 56 + 386.9 = 443!
+  //   - Wait: Plug A centered at x=443 is right near the center, while Plug B is on the right!
+  // Let's check: even simpler, if Pi 3 is at x=54..496, PWR is at x=441 (top-right of Pi 3) and HDMI is at x=330!
+  // Then let's place Plug A directly above Pi 3's PWR port? Wait: x=441 is slightly close to center x=560 — let's check!
+  // If Pi 3 is rotated 90°? No, 180° is super clean if we check the spacing:
+  //   - Plug A at cx = 310? Wait: why not check what happens if we place:
+  //     - Plug A centered at cx = 240 (feeds Pi 3 PWR!) OR align Pi 3 PWR directly under Plug A!
+  //     - Wait: if Pi 3 is at x=54..496 (width 442) and rotated 180°, PWR is at x=441 (near the center).
+  //     - What if we place **JRP7002** on the RIGHT (`x = 590..1066`, width `476`, height `291`) with its `5V IN` Micro-USB on the top-left (`x = 670`) or top-right (`x = 920`)?
+  //     - Wait: let's check where Plug A (width 148) and Plug B (width 148) fit without touching:
+  //       - If Plug A is centered at `cx = 290` (x = 216..364) and Plug B is centered at `cx = 820` (x = 746..894), they have **382 px** of airy room between them!
+  //       - And on an **upright** Pi 3 (`x = 68..510`, exact same orientation as `switch-wiring-diagram.png`!), where is `PWR`? Bottom-left at `x = 68 + 55 = 123`, `y = 737` — nope, don't loop wires around the bottom.
+  //       - Whereas on a **180°-rotated** Pi 3 shifted slightly left (`piX = 48`), PWR is at `x = 48 + 387 = 435` -> Plug A centered at `cx = 435` (right edge `509`), and Plug B centered at `cx = 825` (left edge `751`) -> STILL **242 px** of gap between Plug A and Plug B, AND Plug A points **DEAD STRAIGHT DOWN** into Pi 3's `PWR` port with a 35px vertical arrow!!
+  //       - Wait: what about the "3-Pad Side Shown" text on the right of Plug A? Put Plug A's note on the **LEFT** of Plug A (`x = 435 - 74 - 14 = 347`, `text-anchor: end`), and Plug B's note on the **RIGHT** of Plug B (`x = 825 + 74 + 14 = 913`, `text-anchor: start`)! Symmetric, balanced, ZERO overlaps!
+
+  // Wait: let's verify that! Let's check exact X coordinates for symmetry:
+  //   - Pi 3 (rotated 180°, Top View): piX = 52, piY = 448, piW = 442 (x=52..494), piH = 291 (y=448..739).
+  //     - Pi 3 PWR center X = 52 + 5.2 * (85 - 10.6) = 52 + 386.9 = 439!
+  //     - Pi 3 HDMI center X = 52 + 5.2 * (85 - 32.0) = 52 + 275.6 = 328!
+  //   - JRP7002 Display (Rear View, scaled proportionally): dispX = 576, dispY = 448, dispW = 492 (x=576..1068), dispH = 291 (y=448..739).
+  //     - JRP7002 5V IN Micro-USB on top edge at X = 708!
+  //     - JRP7002 HDMI on top edge at X = 636! (Right across a short horizontal hop from Pi 3 HDMI!)
+  //   - Plug A (above Pi 3 PWR): centered at cx = 439? Wait: 439 + 74 = 513, and Plug B at cx = 708 -> 708 - 74 = 634 -> gap = 121 px!
+  //   - Let's make Plug A & Plug B even MORE balanced visually:
+  //     - Put Pi 3 on the RIGHT or JRP7002 on the LEFT?
+  //     - WAIT A SECOND!! CHECK WHAT HAPPENS IF:
+  //       - **LEFT side (`x = 52..544`):** JRP7002 7" Display Rear PCB (`5V IN` at top-left `x = 240`, `HDMI` at top-right `x = 460`)
+  //       - **RIGHT side (`x = 626..1068`):** Raspberry Pi 3 (Top View, rotated 180° — `HDMI` at top-left `x = 901`, `PWR` at top-right `x = 1013`? No, left-to-right on 180° Pi 3 is A/V, HDMI, PWR!)
+  //       - Actually keeping **Pi 3 on the LEFT** (`x = 52..494`, PWR at `x = 439` — or `piX = 52`, Plug A at `x = 439`, Plug B at `x = 768` -> gap = `768 - 74 - (439 + 74) = 181 px`!) is super natural because we read Left-to-Right: **Pi 3 (Branch A)** on the left, **JRP7002 Display (Branch B)** on the right, **#4090 Input** centered at the top!
+  //       - Let's check exact coordinates with Plug A at `cx = 439` (right above Pi 3 PWR!) and Plug B at `cx = 768` (right above JRP7002 5V IN!):
+  //         - Left side of Plug A: `x = 365`, note to its left (`x = 350`, `text-anchor: end`, ~140px wide -> `x = 210..350`, tons of space!).
+  //         - Between Plug A (`x = 513`) and Plug B (`x = 694`): **`181 px`** of open white space — where the vertical star-split junction from `#4090` (`GND` at `x = 446`, `VBUS` at `x = 478.5`) drops cleanly into a neat horizontal distribution bus at `y = 246` and `y = 262`!
+  //         - Right side of Plug B: `x = 842`, note to its right (`x = 856`, `text-anchor: start`, ~140px wide -> `x = 856..996`, fits cleanly inside `1120px`!).
+  //       - OH!! CHECK THAT SYMMETRY AND ZERO-CROSSING ROUTING:
+  //         - `#4090` `GND` (`x = 446`) and `VBUS` (`x = 478.5`) drop straight down to the Star-Split horizontal bus:
+  //           - **Red `+5V (VBUS)` bus** at `y = 250` → branches left to Plug A `Pin 1` (`x = 395`) and right to Plug B `Pin 1` (`x = 724`)!
+  //           - **Black `GND` bus** at `y = 268` → branches left to Plug A `Pin 5` (`x = 483`) and right to Plug B `Pin 5` (`x = 812`)!
+  //         - Only 2 tiny orthogonal crossings (with crisp white halos, just like `switch-wiring-diagram.png`!), and Plug A + Plug B drop **dead straight down** into the exact `PWR` / `5V IN` Micro-USB ports of the Pi 3 and JRP7002!
+
+  // Re-clear the earlier placeholder plugs and draw with exact aligned coordinates!
+  gBoards.innerHTML = "";
+  gWires.innerHTML = "";
+  gLabels.innerHTML = "";
+  gBg.innerHTML = "";
+
+  // Re-draw Section 1 (Wall + PSU) & Section 2 (Adafruit #4090) cleanly centered at x = 604 (midpoint of 439 & 768!)
+  const midX = 604;
+
+  // Rear enclosure wall dashed line
+  gBg.appendChild(el("line", {
+    x1: 260, y1: 100, x2: 948, y2: 100,
+    stroke: "#b5b5b5", "stroke-width": 1.8, "stroke-dasharray": "7 5"
+  }));
+  gBg.appendChild(el("text", {
+    x: 264, y: 93, "font-size": 10, "font-weight": 700, fill: "#7a7a7a", "letter-spacing": "0.5"
+  }, "REAR ENCLOSURE WALL"));
+
+  // External 5V / 3A PSU block
+  gBoards.appendChild(el("rect", {
+    x: midX - 108, y: 55, width: 216, height: 30, rx: 6,
+    fill: "#efefef", stroke: "#8f8f8f", "stroke-width": 1.4
+  }));
+  gBoards.appendChild(el("text", {
+    x: midX, y: 74, "font-size": 12, "font-weight": 800, fill: "#222222", "text-anchor": "middle"
+  }, "5V / 3A USB-C Power Supply"));
+  gBoards.appendChild(el("line", { x1: midX, y1: 85, x2: midX, y2: 102, stroke: "#444444", "stroke-width": 2.4 }));
+  gBoards.appendChild(el("polygon", { points: `${midX - 5},98 ${midX + 5},98 ${midX},106`, fill: "#444444" }));
+
+  // Adafruit #4090 PCB centered at midX = 604
+  const c4X = midX - 140;
+  const c4Y = 112;
+  const c4W = 280;
+  const c4H = 96;
+
+  gBoards.appendChild(el("rect", {
+    x: c4X, y: c4Y, width: c4W, height: c4H, rx: 10,
+    fill: "#262a2e", stroke: "#111315", "stroke-width": 1.8
+  }));
+  gBoards.appendChild(el("rect", {
+    x: midX - 42, y: c4Y - 8, width: 84, height: 32, rx: 4,
+    fill: "#c8cfd4", stroke: "#5c646a", "stroke-width": 1.4
+  }));
+  gBoards.appendChild(el("text", {
+    x: midX, y: c4Y + 12, "font-size": 10.5, "font-weight": 800, fill: "#222222", "text-anchor": "middle"
+  }, "USB-C IN"));
+
+  [c4X + 20, c4X + c4W - 20].forEach((mx) => {
+    gBoards.appendChild(el("circle", { cx: mx, cy: c4Y + 26, r: 9, fill: GOLD, stroke: "#9c7e1e", "stroke-width": 1.2 }));
+    gBoards.appendChild(el("circle", { cx: mx, cy: c4Y + 26, r: 4.8, fill: "#ffffff" }));
+  });
+
+  gBoards.appendChild(el("text", {
+    x: midX, y: c4Y + 46, "font-size": 9.8, "font-weight": 700, fill: "#d5dce0", "text-anchor": "middle"
+  }, "Adafruit #4090 • Downstream USB-C (2× 5.1kΩ CC)"));
+
+  const p4090Start = c4X + 26;
+  const p4090Pitch = 32.5;
+  const p4090Y = c4Y + c4H - 18;
+  const p4090 = {};
+
+  pads4090.forEach((p, idx) => {
+    const x = p4090Start + idx * p4090Pitch;
+    p4090[p.label] = { x, y: p4090Y };
+    gBoards.appendChild(el("text", {
+      x, y: p4090Y - 12, "font-size": 9.2, "font-weight": p.active ? 800 : 600,
+      fill: p.active ? "#ffffff" : "#8b949a", "text-anchor": "middle"
+    }, p.label));
+    gBoards.appendChild(el("circle", {
+      cx: x, cy: p4090Y, r: 7.2,
+      fill: p.active ? p.color : "#3a4046",
+      stroke: p.active ? GOLD : "#7b8288",
+      "stroke-width": p.active ? 2.1 : 1.2
+    }));
+    gBoards.appendChild(el("circle", { cx: x, cy: p4090Y, r: 3, fill: "#ffffff" }));
+  });
+
+  // Unused pads bracket
+  const uX1 = p4090["SBU2"].x - 8;
+  const uX2 = p4090["CC2"].x + 8;
+  gLabels.appendChild(el("path", {
+    d: `M ${uX1} ${p4090Y + 12} L ${uX1} ${p4090Y + 17} L ${uX2} ${p4090Y + 17} L ${uX2} ${p4090Y + 12}`,
+    fill: "none", stroke: "#9c9c9c", "stroke-width": 1.3
+  }));
+  gLabels.appendChild(el("text", {
+    x: (uX1 + uX2) / 2, y: p4090Y + 29, "font-size": 9.5, "font-weight": 700, fill: "#7a7a7a", "text-anchor": "middle"
+  }, "Leave NC (Unused)"));
+
+  // Side spec callout on right of #4090
+  gLabels.appendChild(el("text", { x: c4X + c4W + 16, y: c4Y + 26, "font-size": 12, "font-weight": 800, fill: "#222222" }, "Rear USB-C Input"));
+  gLabels.appendChild(el("text", { x: c4X + c4W + 16, y: c4Y + 42, "font-size": 10.5, "font-weight": 600, fill: MUTED }, "Adafruit #4090 (1528-2873-ND)"));
+  gLabels.appendChild(el("text", { x: c4X + c4W + 16, y: c4Y + 57, "font-size": 10, fill: MUTED }, "Star-split 2× 22 AWG leads off"));
+  gLabels.appendChild(el("text", { x: c4X + c4W + 16, y: c4Y + 71, "font-size": 10, fill: MUTED }, "VBUS (+5V) and GND pads."));
+
+  // Side wire note on left of #4090
+  gLabels.appendChild(el("text", { x: c4X - 16, y: c4Y + 26, "font-size": 12, "font-weight": 800, fill: "#222222", "text-anchor": "end" }, "Internal Power Wire"));
+  gLabels.appendChild(el("text", { x: c4X - 16, y: c4Y + 42, "font-size": 10.5, "font-weight": 600, fill: MUTED, "text-anchor": "end" }, "McMaster-Carr 8675T4 (22 AWG, 3A)"));
+  gLabels.appendChild(el("text", { x: c4X - 16, y: c4Y + 57, "font-size": 10, fill: RED, "font-weight": 700, "text-anchor": "end" }, "Red heat-shrink sleeve = +5V (VBUS)"));
+  gLabels.appendChild(el("text", { x: c4X - 16, y: c4Y + 71, "font-size": 10, fill: BLK, "font-weight": 700, "text-anchor": "end" }, "Black heat-shrink sleeve = GND"));
+
+  // ================= 3. ALIGNED MICRO-USB PLUGS (A -> PI 3 PWR, B -> JRP7002 5V IN) =================
+  const piBoardX = 52;
+  const piBoardY = 468;
+  const piBoardW = mm(85.0);  // 442 px (x = 52..494)
+  const piBoardH = mm(56.0);  // 291.2 px (y = 468..759)
+  const piPwrCenterX = Math.round(piBoardX + mm(85.0 - 10.6)); // 439
+  const piHdmiCenterX = Math.round(piBoardX + mm(85.0 - 32.0)); // 328
+
+  const dispX = 568;
+  const dispY = 468;
+  const dispW = 496;          // x = 568..1064
+  const dispH = 291;          // y = 468..759
+  const dispPwrCenterX = 768;
+  const dispHdmiCenterX = 640;
+
+  const drawPlugAligned = (cx, topY, title, sub, noteSide) => {
+    const bodyW = 144;
+    const bodyH = 62;
+    const bx = cx - bodyW / 2;
+
+    gBoards.appendChild(el("rect", {
+      x: bx - 5, y: topY - 2, width: bodyW + 10, height: bodyH + 8, rx: 8,
+      fill: "#f5f5f5", stroke: "#b5b5b5", "stroke-width": 1.2, "stroke-dasharray": "4 3"
+    }));
+    gBoards.appendChild(el("rect", {
+      x: bx, y: topY + 3, width: bodyW, height: bodyH - 3, rx: 5,
+      fill: "#2e5c3e", stroke: "#1b3a26", "stroke-width": 1.4
+    }));
+
+    // Metal Micro-B nose pointing straight down
+    gBoards.appendChild(el("rect", {
+      x: cx - 24, y: topY + bodyH, width: 48, height: 20, rx: 2,
+      fill: "#c8cfd4", stroke: "#5c646a", "stroke-width": 1.3
+    }));
+    gBoards.appendChild(el("text", {
+      x: cx, y: topY + bodyH + 13.5, "font-size": 8.8, "font-weight": 800, fill: "#222222", "text-anchor": "middle"
+    }, "MICRO-B"));
+
+    const p1x = cx - 42;
+    const p3x = cx;
+    const p5x = cx + 42;
+    const padY = topY + 21;
+
+    [
+      { x: p1x, num: "Pin 1", name: "+5V", color: RED, active: true },
+      { x: p3x, num: "Pin 3", name: "D+ (NC)", color: "#7f9687", active: false },
+      { x: p5x, num: "Pin 5", name: "GND", color: BLK, active: true },
+    ].forEach((p) => {
+      gBoards.appendChild(el("rect", {
+        x: p.x - 10.5, y: padY - 7.5, width: 21, height: 15, rx: 3,
+        fill: p.active ? p.color : "#4d6b58",
+        stroke: p.active ? GOLD : "#7e9988",
+        "stroke-width": p.active ? 2 : 1.1
+      }));
+      gBoards.appendChild(el("text", {
+        x: p.x, y: padY + 19, "font-size": 9.2, "font-weight": p.active ? 800 : 600,
+        fill: p.active ? "#ffffff" : "#a9c2b2", "text-anchor": "middle"
+      }, p.num));
+      gBoards.appendChild(el("text", {
+        x: p.x, y: padY + 31, "font-size": 8.3, "font-weight": 700,
+        fill: p.active ? "#e8f3eb" : "#89a694", "text-anchor": "middle"
+      }, p.name));
+    });
+
+    // Place plug title, current budget, and 3-pad note cleanly in the open margin beside the plug
+    const anchor = noteSide === "left" ? "end" : "start";
+    const nx = noteSide === "left" ? bx - 16 : bx + bodyW + 16;
+    gLabels.appendChild(el("text", { x: nx, y: topY + 12, "font-size": 12, "font-weight": 800, fill: "#222222", "text-anchor": anchor }, title));
+    gLabels.appendChild(el("text", { x: nx, y: topY + 26, "font-size": 10.2, "font-weight": 700, fill: "#555555", "text-anchor": anchor }, sub));
+    gLabels.appendChild(el("text", { x: nx, y: topY + 42, "font-size": 9.3, "font-weight": 700, fill: "#666666", "text-anchor": anchor }, "3-Pad Side Shown"));
+    gLabels.appendChild(el("text", { x: nx, y: topY + 54, "font-size": 8.8, fill: "#7a7a7a", "text-anchor": anchor }, "Reverse: Pin 2 (D-) & Pin 4 (ID) — NC"));
+
+    return {
+      vbus: { x: p1x, y: padY - 7.5 },
+      gnd:  { x: p5x, y: padY - 7.5 },
+      noseY: topY + bodyH + 20
+    };
+  };
+
+  const plugA = drawPlugAligned(piPwrCenterX, 318, "Adafruit #1826 — Plug A", "Branch A • ~1.0–2.0A Max", "left");
+  const plugB = drawPlugAligned(dispPwrCenterX, 318, "Adafruit #1826 — Plug B", "Branch B • ~0.5–0.7A Max", "right");
+
+  // ================= 4. ORTHOGONAL STAR-SPLIT POWER BUS WIRES =================
+  const busVbusY = 252;
+  const busGndY = 270;
+
+  // +5V VBUS (Red) from #4090 -> Star Split -> Plug A Pin 1 & Plug B Pin 1
+  const v4 = p4090["VBUS"];
+  const g4 = p4090["GND"];
+
+  drawWire([[v4.x, v4.y + 7], [v4.x, busVbusY], [plugA.vbus.x, busVbusY], [plugA.vbus.x, plugA.vbus.y]], RED, 3.6);
+  drawWire([[v4.x, busVbusY], [plugB.vbus.x, busVbusY], [plugB.vbus.x, plugB.vbus.y]], RED, 3.6);
+
+  // GND (Black) from #4090 -> Star Split -> Plug A Pin 5 & Plug B Pin 5 (with white halo over VBUS crossings)
+  drawWire([[g4.x, g4.y + 7], [g4.x, busGndY]], BLK, 3.6, true);
+  drawWire([[g4.x, busGndY], [plugA.gnd.x, busGndY], [plugA.gnd.x, plugA.gnd.y]], BLK, 3.6, true);
+  drawWire([[g4.x, busGndY], [plugB.gnd.x, busGndY], [plugB.gnd.x, plugB.gnd.y]], BLK, 3.6, true);
+
+  // Junction dots at star-split nodes
+  gWires.appendChild(el("circle", { cx: v4.x, cy: busVbusY, r: 5.2, fill: RED, stroke: "#ffffff", "stroke-width": 1.6 }));
+  gWires.appendChild(el("circle", { cx: g4.x, cy: busGndY, r: 5.2, fill: BLK, stroke: "#ffffff", "stroke-width": 1.6 }));
+
+  // Clean bus labels right in the open channel
+  gLabels.appendChild(el("text", { x: 598, y: busVbusY - 6, "font-size": 10.5, "font-weight": 800, fill: RED, "text-anchor": "middle" }, "+5V (VBUS) Star-Split"));
+  gLabels.appendChild(el("text", { x: 598, y: busGndY + 14, "font-size": 10.5, "font-weight": 800, fill: BLK, "text-anchor": "middle" }, "GND Return Star-Split"));
+
+  // ================= 5. RASPBERRY PI 3 (BOTTOM LEFT — TOP VIEW, ROTATED 180° SO PWR FACES UP) =================
+  const pX = (xMm) => piBoardX + mm(85.0 - xMm);
+  const pY = (yMm) => piBoardY + mm(56.0 - yMm);
+
+  // Green Pi PCB
+  gBoards.appendChild(el("rect", {
+    x: piBoardX, y: piBoardY, width: piBoardW, height: piBoardH, rx: mm(3.0),
+    fill: "#2c6e3b", stroke: "#1d4c28", "stroke-width": 2
+  }));
+
+  // 4x M2.5 mounting holes (exact Pi 3 coords rotated 180°)
+  [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]].forEach(([hx, hy]) => {
+    gBoards.appendChild(el("circle", { cx: pX(hx), cy: pY(hy), r: mm(3.1), fill: GOLD, stroke: "#9c7e1e", "stroke-width": 1.1 }));
+    gBoards.appendChild(el("circle", { cx: pX(hx), cy: pY(hy), r: mm(1.45), fill: "#ffffff" }));
+  });
+
+  // Top-edge ports (originally bottom edge: PWR=10.6, HDMI=32.0, A/V=53.5 mm)
+  // Micro-USB PWR (highlighted with subtle red/gold border)
+  gBoards.appendChild(el("rect", {
+    x: pX(10.6) - mm(3.75), y: piBoardY - mm(1.0), width: mm(7.5), height: mm(5.5), rx: 1.5,
+    fill: "#c8cfd4", stroke: RED, "stroke-width": 2
+  }));
+  gBoards.appendChild(el("text", {
+    x: pX(10.6), y: piBoardY + mm(9.2), "font-size": 10, "font-weight": 800, fill: "#ffdede", "text-anchor": "middle"
+  }, "PWR IN"));
+
+  // Full-size HDMI
+  gBoards.appendChild(el("rect", {
+    x: pX(32.0) - mm(7.5), y: piBoardY - mm(1.5), width: mm(15.0), height: mm(11.5), rx: 2,
+    fill: "#c8cfd4", stroke: "#5c646a", "stroke-width": 1.3
+  }));
+  gBoards.appendChild(el("text", {
+    x: pX(32.0), y: piBoardY + mm(6.2), "font-size": 9.5, "font-weight": 800, fill: "#222222", "text-anchor": "middle"
+  }, "HDMI"));
+
+  // 3.5mm A/V Jack
+  gBoards.appendChild(el("rect", {
+    x: pX(53.5) - mm(3.5), y: piBoardY, width: mm(7.0), height: mm(12.0), rx: 1.5,
+    fill: "#2d3236", stroke: "#141617", "stroke-width": 1.1
+  }));
+  gBoards.appendChild(el("text", {
+    x: pX(53.5), y: piBoardY + mm(7.8), "font-size": 8.5, "font-weight": 700, fill: "#dfe4e8", "text-anchor": "middle"
+  }, "A/V"));
+
+  // Left-edge ports (originally right edge: ETH, USB2, USB1)
+  // Ethernet (top-left)
+  gBoards.appendChild(el("rect", {
+    x: piBoardX - mm(2.0), y: pY(45.75) - mm(8.0), width: mm(21.2), height: mm(16.0), rx: 2,
+    fill: "#c8cfd4", stroke: "#5c646a", "stroke-width": 1.3
+  }));
+  gBoards.appendChild(el("text", {
+    x: piBoardX + mm(8.6), y: pY(45.75) + 3.5, "font-size": 9.5, "font-weight": 800, fill: "#222222", "text-anchor": "middle"
+  }, "ETHERNET"));
+
+  // USB 2.0 stacks
+  [27.0, 9.0].forEach((uy) => {
+    gBoards.appendChild(el("rect", {
+      x: piBoardX - mm(2.0), y: pY(uy) - mm(6.55), width: mm(17.3), height: mm(13.1), rx: 2,
+      fill: "#c8cfd4", stroke: "#5c646a", "stroke-width": 1.3
+    }));
+    gBoards.appendChild(el("text", {
+      x: piBoardX + mm(6.6), y: pY(uy) + 3.5, "font-size": 9, "font-weight": 800, fill: "#222222", "text-anchor": "middle"
+    }, "USB 2.0"));
+  });
+
+  // Broadcom BCM2837 SoC
+  gBoards.appendChild(el("rect", {
+    x: pX(29.5) - mm(7.0), y: pY(29.5) - mm(7.0), width: mm(14.0), height: mm(14.0), rx: 2,
+    fill: "#2a2e30", stroke: "#141617", "stroke-width": 1.2
+  }));
+  gBoards.appendChild(el("text", {
+    x: pX(29.5), y: pY(29.5) + 1, "font-size": 9, "font-weight": 700, fill: "#cfd6da", "text-anchor": "middle"
+  }, "BCM2837"));
+
+  // 40-pin GPIO header along bottom edge (compact reference)
+  const gpioLeft = pX(57.9);
+  const gpioTop = pY(6.0);
+  gBoards.appendChild(el("rect", {
+    x: gpioLeft, y: gpioTop, width: mm(50.8), height: mm(5.1), rx: 2,
+    fill: "#1a1a1a", stroke: "#0d0d0d", "stroke-width": 1.1
+  }));
+  for (let col = 0; col < 20; col++) {
+    const gx = gpioLeft + mm(1.27 + col * 2.54);
+    gBoards.appendChild(el("circle", { cx: gx, cy: gpioTop + mm(1.3), r: 2.1, fill: "#8c969c" }));
+    gBoards.appendChild(el("circle", { cx: gx, cy: gpioTop + mm(3.8), r: 2.1, fill: "#8c969c" }));
+  }
+  gBoards.appendChild(el("text", {
+    x: gpioLeft + mm(25.4), y: gpioTop - 6, "font-size": 9.2, "font-weight": 700, fill: "#d8f0df", "text-anchor": "middle"
+  }, "40-Pin GPIO Header (Switches on Pins 11–20)"));
+
+  // Pi 3 title silkscreen
+  gBoards.appendChild(el("text", {
+    x: piBoardX + mm(25.5), y: piBoardY + mm(34.5), "font-size": 12.5, "font-weight": 800, fill: "#ffffff"
+  }, "Raspberry Pi 3 Model B / B+"));
+  gBoards.appendChild(el("text", {
+    x: piBoardX + mm(25.5), y: piBoardY + mm(38.0), "font-size": 9.5, fill: "#cbe7d3"
+  }, "Top View (Rotated 180° — PWR on Top) • 85×56 mm"));
+
+  // Vertical plug-in arrow from Plug A nose into Pi 3 PWR port
+  gWires.appendChild(el("line", {
+    x1: piPwrCenterX, y1: plugA.noseY + 4, x2: piPwrCenterX, y2: piBoardY - 12,
+    stroke: "#444444", "stroke-width": 2.2, "stroke-dasharray": "4 3"
+  }));
+  gWires.appendChild(el("polygon", {
+    points: `${piPwrCenterX - 5},${piBoardY - 14} ${piPwrCenterX + 5},${piBoardY - 14} ${piPwrCenterX},${piBoardY - 6}`,
+    fill: "#444444"
+  }));
+
+  // ================= 6. JRP7002 7" HDMI DISPLAY (BOTTOM RIGHT — REAR VIEW) =================
+  // Outer display housing frame + 4x mounting ears
+  gBoards.appendChild(el("rect", {
+    x: dispX, y: dispY, width: dispW, height: dispH, rx: 10,
+    fill: "#274c6b", stroke: "#18334a", "stroke-width": 2
+  }));
+  // Inner rear metal shield / panel backing
+  gBoards.appendChild(el("rect", {
+    x: dispX + 26, y: dispY + 28, width: dispW - 52, height: dispH - 56, rx: 6,
+    fill: "#315d82", stroke: "#1f3e59", "stroke-width": 1.3
+  }));
+
+  // 4x Ø3.0 mm mounting holes
+  [[dispX + 14, dispY + 14], [dispX + dispW - 14, dispY + 14], [dispX + 14, dispY + dispH - 14], [dispX + dispW - 14, dispY + dispH - 14]].forEach(([mx, my]) => {
+    gBoards.appendChild(el("circle", { cx: mx, cy: my, r: 9.5, fill: GOLD, stroke: "#9c7e1e", "stroke-width": 1.1 }));
+    gBoards.appendChild(el("circle", { cx: mx, cy: my, r: 4.8, fill: "#ffffff" }));
+  });
+
+  // Top-edge ports on JRP7002: HDMI + 5V IN Micro-USB + Backlight switch
+  // HDMI port
+  gBoards.appendChild(el("rect", {
+    x: dispHdmiCenterX - 36, y: dispY - 6, width: 72, height: 34, rx: 3,
+    fill: "#c8cfd4", stroke: "#5c646a", "stroke-width": 1.4
+  }));
+  gBoards.appendChild(el("text", {
+    x: dispHdmiCenterX, y: dispY + 15, "font-size": 10, "font-weight": 800, fill: "#222222", "text-anchor": "middle"
+  }, "HDMI IN"));
+
+  // 5V Power Micro-USB port (highlighted in red)
+  gBoards.appendChild(el("rect", {
+    x: dispPwrCenterX - 24, y: dispY - 5, width: 48, height: 28, rx: 3,
+    fill: "#c8cfd4", stroke: RED, "stroke-width": 2
+  }));
+  gBoards.appendChild(el("text", {
+    x: dispPwrCenterX, y: dispY + 13, "font-size": 9.5, "font-weight": 800, fill: "#222222", "text-anchor": "middle"
+  }, "5V IN"));
+
+  // Backlight ON/OFF slide switch
+  gBoards.appendChild(el("rect", {
+    x: dispX + dispW - 118, y: dispY + 4, width: 58, height: 22, rx: 3,
+    fill: "#1f2a33", stroke: "#0e151a", "stroke-width": 1.2
+  }));
+  gBoards.appendChild(el("text", {
+    x: dispX + dispW - 89, y: dispY + 18, "font-size": 8.5, "font-weight": 700, fill: "#dce8f2", "text-anchor": "middle"
+  }, "BL SW"));
+
+  // Display driver IC & silkscreen info
+  gBoards.appendChild(el("rect", {
+    x: dispX + 62, y: dispY + 84, width: 92, height: 64, rx: 4,
+    fill: "#1c2833", stroke: "#0f171e", "stroke-width": 1.3
+  }));
+  gBoards.appendChild(el("text", {
+    x: dispX + 108, y: dispY + 114, "font-size": 9.5, "font-weight": 700, fill: "#c9d9e6", "text-anchor": "middle"
+  }, "HDMI / LCD"));
+  gBoards.appendChild(el("text", {
+    x: dispX + 108, y: dispY + 128, "font-size": 8.5, fill: "#8fa8bd", "text-anchor": "middle"
+  }, "Driver IC"));
+
+  gBoards.appendChild(el("text", {
+    x: dispX + 186, y: dispY + 116, "font-size": 14, "font-weight": 800, fill: "#ffffff"
+  }, "JRP7002 7\" HDMI Display"));
+  gBoards.appendChild(el("text", {
+    x: dispX + 186, y: dispY + 135, "font-size": 10.5, fill: "#c5dced"
+  }, "Rear View • 1024×600 Non-Touch"));
+  gBoards.appendChild(el("text", {
+    x: dispX + 186, y: dispY + 153, "font-size": 9.8, fill: "#a9c7de"
+  }, "Mounting Holes: 156.90 × 114.96 mm (4× Ø3.0 mm)"));
+  gBoards.appendChild(el("text", {
+    x: dispX + 186, y: dispY + 178, "font-size": 9.8, "font-weight": 700, fill: "#e6f2fa"
+  }, "Powered independently from #4090 star-split"));
+  gBoards.appendChild(el("text", {
+    x: dispX + 186, y: dispY + 193, "font-size": 9.5, fill: "#a9c7de"
+  }, "(avoids Pi USB current limit & under-voltage lightning bolt)"));
+
+  // Vertical plug-in arrow from Plug B nose into JRP7002 5V IN port
+  gWires.appendChild(el("line", {
+    x1: dispPwrCenterX, y1: plugB.noseY + 4, x2: dispPwrCenterX, y2: dispY - 12,
+    stroke: "#444444", "stroke-width": 2.2, "stroke-dasharray": "4 3"
+  }));
+  gWires.appendChild(el("polygon", {
+    points: `${dispPwrCenterX - 5},${dispY - 14} ${dispPwrCenterX + 5},${dispY - 14} ${dispPwrCenterX},${dispY - 6}`,
+    fill: "#444444"
+  }));
+
+  // Subtle reference dashed arc showing internal flat FPC HDMI ribbon between Pi HDMI and JRP7002 HDMI
+  gWires.appendChild(el("path", {
+    d: `M ${piHdmiCenterX} ${piBoardY - 10} L ${piHdmiCenterX} 430 L ${dispHdmiCenterX} 430 L ${dispHdmiCenterX} ${dispY - 10}`,
+    fill: "none", stroke: "#5c7a94", "stroke-width": 2, "stroke-dasharray": "6 4"
+  }));
+  gLabels.appendChild(el("rect", {
+    x: 492, y: 419, width: 132, height: 19, rx: 4,
+    fill: "#ffffff", stroke: "#b7c8d6", "stroke-width": 1
+  }));
+  gLabels.appendChild(el("text", {
+    x: 558, y: 432, "font-size": 9.2, "font-weight": 700, fill: "#44627c", "text-anchor": "middle"
+  }, "Flat FPC HDMI Ribbon"));
+
+  // ================= 7. BOTTOM LEGEND BAR (MATCHING SWITCH WIRING DIAGRAM) =================
+  gLegend.appendChild(el("rect", { x: 6, y: 766, width: 1108, height: 48, fill: "#f5f5f5" }));
+  gLegend.appendChild(el("line", { x1: 6, y1: 766, x2: 1114, y2: 766, stroke: "#d4d4d4", "stroke-width": 1.2 }));
+
+  const legendItems = [
+    { x: 24,  y: 785, color: RED,      text: "+5V (VBUS): #4090 VBUS → 22 AWG (Red heat-shrink) → Both #1826 Pin 1" },
+    { x: 560, y: 785, color: BLK,      text: "GND: #4090 GND → 22 AWG (Black heat-shrink) → Both #1826 Pin 5" },
+    { x: 24,  y: 804, color: "#e07a00", text: "Bench Check: Verify +5.0V polarity & no VBUS–GND short with multimeter BEFORE connecting Pi 3 / JRP7002" },
+    { x: 690, y: 804, color: "#888888", text: "Unused (NC): D-, D+, ID, CC1, CC2, SBU1, SBU2" },
+  ];
+
+  legendItems.forEach((item) => {
+    gLegend.appendChild(el("circle", { cx: item.x + 5, cy: item.y - 4, r: 4.5, fill: item.color }));
+    gLegend.appendChild(el("text", {
+      x: item.x + 16, y: item.y, "font-size": 11, "font-weight": 700, fill: "#333333"
+    }, item.text));
+  });
+</script>
+</body>
+</html>

@@ -24,11 +24,15 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from bambu_client import BambuManager, build_demo_printers
 from calendar_ics import CalendarClient, build_demo_calendar
 from weather_client import WeatherClient, build_demo_weather
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
+
+# Semantic pre-1.0 release identifier surfaced on /healthz and verified by the dashboard UI.
+APP_VERSION = "0.9.0"
 
 # Runtime configuration loaded from environment variables (see healthbridge.service).
 DEFAULT_HOST = os.environ.get("HEALTHBRIDGE_HOST", "0.0.0.0")
@@ -45,6 +49,9 @@ DEFAULT_WEATHER_LOCATION_FILE = Path(
     os.environ.get("HEALTHBRIDGE_WEATHER_FILE", str(BASE_DIR / "weather_location.json"))
 )
 DEFAULT_WEATHER_REFRESH_SEC = int(os.environ.get("HEALTHBRIDGE_WEATHER_REFRESH_SEC", "900"))
+DEFAULT_PRINTERS_FILE = Path(
+    os.environ.get("HEALTHBRIDGE_PRINTERS_FILE", str(BASE_DIR / "bambu_printers.json"))
+)
 
 
 def utc_now_iso() -> str:
@@ -235,6 +242,7 @@ class HealthBridgeServer(ThreadingHTTPServer):
         max_body_bytes: int = DEFAULT_MAX_BODY_BYTES,
         calendar_client: CalendarClient | None = None,
         weather_client: WeatherClient | None = None,
+        bambu_manager: BambuManager | None = None,
     ) -> None:
         self.db = db
         self.api_token = api_token
@@ -246,6 +254,9 @@ class HealthBridgeServer(ThreadingHTTPServer):
         self.weather_client = weather_client or WeatherClient(
             config_file=DEFAULT_WEATHER_LOCATION_FILE,
             refresh_seconds=DEFAULT_WEATHER_REFRESH_SEC,
+        )
+        self.bambu_manager = bambu_manager or BambuManager(
+            config_file=DEFAULT_PRINTERS_FILE,
         )
         super().__init__(server_address, HealthBridgeHandler)
 
@@ -309,13 +320,50 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
                 HTTPStatus.OK,
                 {
                     "status": "ok",
+                    "version": APP_VERSION,
                     "syncCount": self.server.db.get_sync_count(),
                     "authRequired": bool(self.server.api_token),
                     "calendarConfigured": self.server.calendar_client.is_configured(),
                     "weatherConfigured": self.server.weather_client.is_configured(),
+                    "printersConfigured": self.server.bambu_manager.is_configured(),
                     "serverTime": utc_now_iso(),
                 },
             )
+            return
+
+        if route == "/api/printers":
+            query = parse_qs(parsed.query)
+            if query.get("demo", ["0"])[0] in ("1", "true", "yes"):
+                self._send_json(HTTPStatus.OK, build_demo_printers())
+                return
+            self._send_json(HTTPStatus.OK, self.server.bambu_manager.get_printers_data())
+            return
+
+        if route == "/api/printers/config":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            self._send_json(
+                HTTPStatus.OK,
+                {"printers": self.server.bambu_manager.list_configs_redacted()},
+            )
+            return
+
+        if route.startswith("/api/printers/") and route.endswith("/snapshot.jpg"):
+            printer_id = route[len("/api/printers/") : -len("/snapshot.jpg")].strip("/")
+            if not printer_id or "/" in printer_id:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid printer ID"})
+                return
+            jpg_bytes, err = self.server.bambu_manager.get_snapshot_jpeg(printer_id)
+            if jpg_bytes is None:
+                self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": err or "Snapshot unavailable"})
+                return
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(jpg_bytes)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(jpg_bytes)
             return
 
         if route == "/api/weather":
@@ -487,6 +535,31 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {"ok": True, "configured": True, "location": location})
             return
 
+        if route == "/api/printers/config":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            body = self._read_json_object()
+            if body is None:
+                return
+            try:
+                printers = self.server.bambu_manager.upsert_printer(
+                    name=str(body.get("name") or ""),
+                    ip=str(body.get("ip") or ""),
+                    serial=str(body.get("serial") or ""),
+                    access_code=str(body.get("accessCode") or body.get("access_code") or ""),
+                    model=str(body.get("model") or "X1C"),
+                    ams_model=str(body.get("amsModel") or body.get("ams_model") or "AMS"),
+                )
+            except ValueError as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Could not save printer: {exc}"})
+                return
+            self._send_json(HTTPStatus.OK, {"ok": True, "printers": printers})
+            return
+
         if route != "/api/health":
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown path: {parsed.path}"})
             return
@@ -510,7 +583,7 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
         )
 
     def do_DELETE(self) -> None:
-        """Handle DELETE routes for `/api/calendar/sources/<id>` and `/api/weather/location`."""
+        """Handle DELETE routes for `/api/calendar/sources/<id>`, `/api/weather/location`, and `/api/printers/config/<id>`."""
         parsed = urlparse(self.path)
         route = parsed.path.rstrip("/")
 
@@ -520,6 +593,22 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
                 return
             self.server.weather_client.clear_location()
             self._send_json(HTTPStatus.OK, {"ok": True, "configured": False, "location": None})
+            return
+
+        printer_prefix = "/api/printers/config/"
+        if route.startswith(printer_prefix):
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            printer_id = route[len(printer_prefix) :].strip()
+            if not printer_id or "/" in printer_id:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid printer ID"})
+                return
+            removed, printers = self.server.bambu_manager.remove_printer(printer_id)
+            if not removed:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Printer not found"})
+                return
+            self._send_json(HTTPStatus.OK, {"ok": True, "printers": printers})
             return
 
         prefix = "/api/calendar/sources/"
@@ -571,6 +660,7 @@ def main() -> None:
     try:
         server.serve_forever()
     finally:
+        server.bambu_manager.close()
         server.server_close()
         db.close()
 

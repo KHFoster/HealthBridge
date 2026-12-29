@@ -1,46 +1,84 @@
 package com.example.healthbridge.data.sync
 
 import android.content.Context
+import android.os.Build
 import androidx.work.CoroutineWorker
+import androidx.work.WorkInfo
 import androidx.work.WorkerParameters
 import com.example.healthbridge.HealthBridgeApp
+import com.example.healthbridge.data.model.SyncResultSnapshot
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 /**
- * Periodic and Wi-Fi-reconnect WorkManager worker that syncs Health Connect data to the
- * Raspberry Pi in the background.
+ * Background WorkManager worker (triggered periodically, by the Doze-resilient alarm watchdog,
+ * or on Wi-Fi reconnect) that syncs Health Connect data to the Raspberry Pi.
  *
- * Scheduled and updated by [SyncManager.applySchedule] and [SyncManager.scheduleWifiReconnectSync].
- * Requires `READ_HEALTH_DATA_IN_BACKGROUND` to read records while the app is closed.
+ * Logs OS stop reasons whenever Android interrupts execution mid-run so background failures
+ * are always visible in the Sync Log rather than silently incrementing `runAttemptCount`.
  */
 class HealthSyncWorker(
     appContext: Context,
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
 
-    /**
-     * Runs one sync attempt. If a network error occurs while off Wi-Fi (e.g., away from home),
-     * arms a Wi-Fi-constrained catch-up job so sync retries automatically upon reconnecting to Wi-Fi.
-     */
     override suspend fun doWork(): Result {
         val app = applicationContext as? HealthBridgeApp ?: return Result.failure()
         val syncManager = app.container.syncManager
         val baseTrigger = inputData.getString(KEY_TRIGGER) ?: "Background"
         val trigger = if (runAttemptCount > 0) "$baseTrigger (retry $runAttemptCount)" else baseTrigger
-        val outcome = syncManager.syncOnce(trigger = trigger)
+
+        val settings = runCatching { app.container.preferences.settings.first() }.getOrNull()
+        if (settings != null && !settings.autoSyncEnabled) {
+            return Result.success()
+        }
+
+        // Enforce "Wi-Fi only" in-worker rather than relying solely on JobScheduler's NetworkRequest
+        // constraint (which can stall under VPN tunnels or Samsung Doze). If we're off Wi-Fi,
+        // arm the Wi-Fi reconnect catch-up job cleanly without burning cellular retries.
+        if (settings != null && settings.requireUnmeteredWifi && !syncManager.isWifiConnected()) {
+            syncManager.scheduleWifiReconnectSync(initialDelaySeconds = 3L, replaceExisting = true)
+            return Result.success()
+        }
+
+        val outcome = try {
+            syncManager.syncOnce(trigger = trigger)
+        } catch (ce: CancellationException) {
+            // Persist the OS stop reason on a non-cancellable context so interrupted runs
+            // never vanish silently from the Sync Log.
+            val reason = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                describeWorkStopReason(stopReason)
+            } else {
+                "Cancelled by system"
+            }
+            withContext(NonCancellable) {
+                runCatching {
+                    app.container.preferences.recordSyncResult(
+                        SyncResultSnapshot(
+                            timestampEpochMs = System.currentTimeMillis(),
+                            success = false,
+                            message = "Interrupted by Android ($reason)",
+                            trigger = trigger
+                        )
+                    )
+                }
+            }
+            throw ce
+        }
 
         if (outcome.snapshot.success) {
+            if (settings != null) {
+                syncManager.scheduleNextAlarm(settings)
+            }
             return Result.success()
         }
 
         if (outcome.isRetryable) {
-            val autoSyncEnabled = runCatching {
-                app.container.preferences.settings.first().autoSyncEnabled
-            }.getOrDefault(false)
+            val autoSyncEnabled = settings?.autoSyncEnabled ?: false
 
             if (autoSyncEnabled && !syncManager.isWifiConnected()) {
-                // Away from Wi-Fi: arm a Wi-Fi-constrained catch-up worker instead of burning
-                // backoff retries on cellular while the Raspberry Pi LAN IP is unreachable.
                 syncManager.scheduleWifiReconnectSync(initialDelaySeconds = 3L, replaceExisting = true)
                 return Result.success()
             }
@@ -56,4 +94,25 @@ class HealthSyncWorker(
         const val KEY_TRIGGER = "sync_trigger"
         private const val MAX_RETRY_ATTEMPTS = 3
     }
+}
+
+/** Converts Android `WorkInfo.STOP_REASON_*` codes into concise, human-readable Sync Log labels. */
+internal fun describeWorkStopReason(reason: Int): String = when (reason) {
+    WorkInfo.STOP_REASON_NOT_STOPPED -> "Not stopped"
+    WorkInfo.STOP_REASON_CANCELLED_BY_APP -> "Rescheduled by app"
+    WorkInfo.STOP_REASON_PREEMPT -> "Preempted by OS"
+    WorkInfo.STOP_REASON_TIMEOUT -> "Execution timeout"
+    WorkInfo.STOP_REASON_DEVICE_STATE -> "Doze / device idle"
+    WorkInfo.STOP_REASON_CONSTRAINT_BATTERY_NOT_LOW -> "Battery low constraint"
+    WorkInfo.STOP_REASON_CONSTRAINT_CHARGING -> "Charging constraint"
+    WorkInfo.STOP_REASON_CONSTRAINT_CONNECTIVITY -> "Network constraint dropped"
+    WorkInfo.STOP_REASON_CONSTRAINT_DEVICE_IDLE -> "Device idle constraint"
+    WorkInfo.STOP_REASON_CONSTRAINT_STORAGE_NOT_LOW -> "Storage low constraint"
+    WorkInfo.STOP_REASON_QUOTA -> "Background quota limit"
+    WorkInfo.STOP_REASON_BACKGROUND_RESTRICTION -> "Background restricted"
+    WorkInfo.STOP_REASON_APP_STANDBY -> "App standby bucket"
+    WorkInfo.STOP_REASON_USER -> "Stopped by user"
+    WorkInfo.STOP_REASON_SYSTEM_PROCESSING -> "System maintenance"
+    WorkInfo.STOP_REASON_ESTIMATED_APP_LAUNCH_TIME_CHANGED -> "Schedule adjusted"
+    else -> "Stop code $reason"
 }

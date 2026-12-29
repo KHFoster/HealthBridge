@@ -55,12 +55,13 @@ class HealthBridgeApp : Application() {
         super.onCreate()
         container = AppContainer(this)
 
-        // Ensure periodic WorkManager schedule matches saved settings on process startup.
+        // Ensure periodic WorkManager & Doze watchdog alarm exist on process startup without
+        // calling UPDATE (which could interrupt an already-waking background worker).
         appScope.launch {
             runCatching {
                 val settings = container.preferences.settings.first()
                 if (settings.autoSyncEnabled) {
-                    container.syncManager.applySchedule(settings)
+                    container.syncManager.ensureSchedule(settings)
                 }
             }
         }

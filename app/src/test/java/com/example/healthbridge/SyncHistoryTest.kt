@@ -1,8 +1,11 @@
 package com.example.healthbridge
 
+import androidx.work.WorkInfo
 import com.example.healthbridge.data.model.SyncResultSnapshot
 import com.example.healthbridge.data.preferences.SyncSettings
 import com.example.healthbridge.data.preferences.appendSyncHistory
+import com.example.healthbridge.data.sync.describeWorkStopReason
+import com.example.healthbridge.data.sync.shouldRunAlarmCatchUp
 import com.example.healthbridge.data.sync.shouldTriggerWifiReconnectSync
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -13,7 +16,7 @@ import org.junit.Test
 
 /**
  * JVM unit tests verifying sync log ordering, max-entry capping, JSON backward compatibility,
- * and Wi-Fi reconnect catch-up trigger rules.
+ * and Wi-Fi reconnect / Doze alarm catch-up trigger rules.
  */
 class SyncHistoryTest {
 
@@ -115,5 +118,26 @@ class SyncHistoryTest {
                 lastReconnectEnqueueMs = 0L
             )
         )
+    }
+
+    @Test
+    fun alarmCatchUp_runsOnlyWhenFailedOrOverdue() {
+        val now = 2_000_000_000L
+        val freshSuccess = SyncResultSnapshot(timestampEpochMs = now - 20 * 60_000L, success = true, message = "OK")
+        val overdueSuccess = SyncResultSnapshot(timestampEpochMs = now - 50 * 60_000L, success = true, message = "OK")
+        val failedSync = SyncResultSnapshot(timestampEpochMs = now - 5 * 60_000L, success = false, message = "Err")
+
+        assertFalse(shouldRunAlarmCatchUp(SyncSettings(autoSyncEnabled = false, lastSync = failedSync), now))
+        assertFalse(shouldRunAlarmCatchUp(SyncSettings(autoSyncEnabled = true, syncIntervalMinutes = 60, lastSync = freshSuccess), now))
+        assertTrue(shouldRunAlarmCatchUp(SyncSettings(autoSyncEnabled = true, syncIntervalMinutes = 60, lastSync = overdueSuccess), now))
+        assertTrue(shouldRunAlarmCatchUp(SyncSettings(autoSyncEnabled = true, syncIntervalMinutes = 60, lastSync = failedSync), now))
+    }
+
+    @Test
+    fun describeWorkStopReason_mapsKnownAndUnknownCodes() {
+        assertEquals("Doze / device idle", describeWorkStopReason(WorkInfo.STOP_REASON_DEVICE_STATE))
+        assertEquals("Network constraint dropped", describeWorkStopReason(WorkInfo.STOP_REASON_CONSTRAINT_CONNECTIVITY))
+        assertEquals("App standby bucket", describeWorkStopReason(WorkInfo.STOP_REASON_APP_STANDBY))
+        assertEquals("Stop code 999", describeWorkStopReason(999))
     }
 }

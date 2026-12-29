@@ -1,15 +1,21 @@
 package com.example.healthbridge.data.sync
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Build
+import android.os.SystemClock
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
@@ -21,6 +27,7 @@ import com.example.healthbridge.data.network.PiApiClient
 import com.example.healthbridge.data.network.UploadResult
 import com.example.healthbridge.data.preferences.SyncPreferencesRepository
 import com.example.healthbridge.data.preferences.SyncSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
@@ -37,7 +44,8 @@ data class SyncOutcome(
 
 /**
  * Coordinates reading health data from Health Connect, uploading it to the Raspberry Pi,
- * persisting the outcome in DataStore, and managing periodic [WorkManager] schedules.
+ * persisting the outcome in DataStore, and managing periodic [WorkManager] + Doze-resilient
+ * [AlarmManager] schedules.
  */
 class SyncManager(
     private val context: Context,
@@ -92,6 +100,9 @@ class SyncManager(
                 lookbackDays = settings.lookbackDays,
                 yearlyStepGoal = settings.yearlyStepGoal
             )
+        } catch (ce: CancellationException) {
+            // Propagate coroutine cancellation so HealthSyncWorker can log the OS stopReason.
+            throw ce
         } catch (e: SecurityException) {
             // Permission errors are not retryable until the user re-grants access.
             val snapshot = SyncResultSnapshot(
@@ -147,26 +158,40 @@ class SyncManager(
     }
 
     /**
-     * Enqueues or cancels the unique periodic [HealthSyncWorker] job to match [settings].
-     *
-     * When `requireUnmeteredWifi` is enabled, targets `TRANSPORT_WIFI` directly via
-     * `setRequiredNetworkRequest` so VPN tunnels flagged as metered don't block Wi-Fi syncs.
+     * Ensures background sync work and the Doze watchdog alarm are scheduled on process startup
+     * using [ExistingPeriodicWorkPolicy.KEEP], so cold background wakes never interrupt an
+     * already-running [HealthSyncWorker].
+     */
+    fun ensureSchedule(settings: SyncSettings) {
+        enqueuePeriodicAndAlarm(settings, policy = ExistingPeriodicWorkPolicy.KEEP)
+    }
+
+    /**
+     * Updates or cancels the periodic [HealthSyncWorker] job and Doze watchdog alarm when the
+     * user changes sync settings.
      */
     fun applySchedule(settings: SyncSettings) {
+        enqueuePeriodicAndAlarm(settings, policy = ExistingPeriodicWorkPolicy.UPDATE)
+    }
+
+    private fun enqueuePeriodicAndAlarm(
+        settings: SyncSettings,
+        policy: ExistingPeriodicWorkPolicy
+    ) {
         val workManager = WorkManager.getInstance(context)
         if (!settings.autoSyncEnabled) {
             workManager.cancelUniqueWork(PERIODIC_WORK_NAME)
             workManager.cancelUniqueWork(RECONNECT_WORK_NAME)
+            workManager.cancelUniqueWork(CATCHUP_WORK_NAME)
+            cancelAlarm()
             return
         }
 
-        val constraints = if (settings.requireUnmeteredWifi) {
-            buildWifiConstraints()
-        } else {
-            Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build()
-        }
+        // Use NetworkType.CONNECTED at the JobScheduler layer so VPN tunnels never stall jobs;
+        // HealthSyncWorker enforces the "Wi-Fi only" toggle directly via isWifiConnected().
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
 
         // WorkManager enforces a 15-minute minimum interval for periodic requests.
         val intervalMinutes = settings.syncIntervalMinutes.toLong().coerceAtLeast(15L)
@@ -178,10 +203,69 @@ class SyncManager(
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
             .build()
 
-        workManager.enqueueUniquePeriodicWork(
-            PERIODIC_WORK_NAME,
-            ExistingPeriodicWorkPolicy.UPDATE,
-            request
+        workManager.enqueueUniquePeriodicWork(PERIODIC_WORK_NAME, policy, request)
+        scheduleNextAlarm(settings)
+    }
+
+    /**
+     * Arms an inexact Doze-resilient [AlarmManager.setAndAllowWhileIdle] watchdog matching
+     * [SyncSettings.syncIntervalMinutes] so Samsung One UI Deep Doze cannot silently stall overnight syncs.
+     */
+    fun scheduleNextAlarm(settings: SyncSettings) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        if (!settings.autoSyncEnabled) {
+            cancelAlarm()
+            return
+        }
+        val intervalMs = settings.syncIntervalMinutes.coerceAtLeast(15) * 60_000L
+        val triggerAt = SystemClock.elapsedRealtime() + intervalMs
+        val pi = alarmPendingIntent()
+        runCatching {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi)
+        }
+    }
+
+    /** Cancels the Doze watchdog alarm when auto-sync is disabled. */
+    fun cancelAlarm() {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        runCatching { alarmManager.cancel(alarmPendingIntent()) }
+    }
+
+    private fun alarmPendingIntent(): PendingIntent {
+        val intent = Intent(context, SyncAlarmReceiver::class.java).apply {
+            action = SyncAlarmReceiver.ACTION_SYNC_ALARM
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            ALARM_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    /**
+     * Enqueues an immediate expedited one-time [HealthSyncWorker] (used by [SyncAlarmReceiver]
+     * when waking during Doze and detecting that the periodic job has been deferred).
+     */
+    fun enqueueExpeditedCatchUpSync(trigger: String = "Scheduled") {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
+        val builder = OneTimeWorkRequestBuilder<HealthSyncWorker>()
+            .setConstraints(constraints)
+            .setInputData(workDataOf(HealthSyncWorker.KEY_TRIGGER to trigger))
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+
+        // Expedited work runs without foreground service overhead on Android 12+ (API 31+).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        }
+
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            CATCHUP_WORK_NAME,
+            ExistingWorkPolicy.KEEP,
+            builder.build()
         )
     }
 
@@ -252,7 +336,9 @@ class SyncManager(
     companion object {
         const val PERIODIC_WORK_NAME = "health_bridge_periodic_sync"
         const val RECONNECT_WORK_NAME = "health_bridge_wifi_reconnect_sync"
+        const val CATCHUP_WORK_NAME = "health_bridge_alarm_catchup_sync"
         const val RECONNECT_COOLDOWN_MS = 60_000L
+        private const val ALARM_REQUEST_CODE = 4201
     }
 }
 
@@ -274,4 +360,20 @@ internal fun shouldTriggerWifiReconnectSync(
     if (!lastSync.success) return true
     val intervalMs = settings.syncIntervalMinutes.coerceAtLeast(15) * 60_000L
     return (nowMs - lastSync.timestampEpochMs) >= intervalMs
+}
+
+/**
+ * Pure decision helper for [SyncAlarmReceiver]: returns true when auto-sync is enabled and the
+ * last sync either failed or is older than 80% of the configured interval (avoiding duplicate
+ * work if WorkManager's periodic job already succeeded on time).
+ */
+internal fun shouldRunAlarmCatchUp(
+    settings: SyncSettings,
+    nowMs: Long
+): Boolean {
+    if (!settings.autoSyncEnabled) return false
+    val lastSync = settings.lastSync ?: return true
+    if (!lastSync.success) return true
+    val thresholdMs = (settings.syncIntervalMinutes.coerceAtLeast(15) * 60_000L * 4L) / 5L
+    return (nowMs - lastSync.timestampEpochMs) >= thresholdMs
 }

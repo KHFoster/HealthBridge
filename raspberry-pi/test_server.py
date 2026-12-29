@@ -12,8 +12,15 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from bambu_client import (
+    BambuManager,
+    build_mqtt_connect_packet,
+    build_mqtt_subscribe_packet,
+    merge_bambu_delta,
+    normalize_bambu_state,
+)
 from calendar_ics import CalendarClient, parse_ics_to_window
-from server import HealthBridgeServer, HealthDatabase
+from server import APP_VERSION, HealthBridgeServer, HealthDatabase
 from weather_client import WeatherClient, parse_open_meteo_forecast
 
 
@@ -33,12 +40,17 @@ class HealthBridgeServerTest(unittest.TestCase):
             config_file=Path(self._tmp.name) / "weather_location.json",
             env_value="",
         )
+        self.bambu_manager = BambuManager(
+            config_file=Path(self._tmp.name) / "bambu_printers.json",
+            start_workers=False,
+        )
         self.server = HealthBridgeServer(
             ("127.0.0.1", 0),
             db=self.db,
             api_token="secret-token",
             calendar_client=self.calendar_client,
             weather_client=self.weather_client,
+            bambu_manager=self.bambu_manager,
         )
         port = self.server.server_address[1]
         self.base_url = f"http://127.0.0.1:{port}"
@@ -47,6 +59,7 @@ class HealthBridgeServerTest(unittest.TestCase):
 
     def tearDown(self) -> None:
         """Shut down the test HTTP server, close SQLite, and delete the temp directory."""
+        self.server.bambu_manager.close()
         self.server.shutdown()
         self.server.server_close()
         self.db.close()
@@ -86,17 +99,19 @@ class HealthBridgeServerTest(unittest.TestCase):
         }
 
     def test_healthz_and_dashboard_serve_ok(self) -> None:
-        """Verify `/healthz` reports status metadata and `/` returns the dashboard HTML."""
+        """Verify `/healthz` reports status & version metadata and `/` returns matching dashboard HTML."""
         with urlopen(f"{self.base_url}/healthz") as resp:
             self.assertEqual(resp.status, 200)
             body = json.loads(resp.read().decode("utf-8"))
             self.assertEqual(body["status"], "ok")
+            self.assertEqual(body["version"], APP_VERSION)
             self.assertTrue(body["authRequired"])
 
         with urlopen(f"{self.base_url}/") as resp:
             self.assertEqual(resp.status, 200)
             html = resp.read().decode("utf-8")
             self.assertIn("HealthBridge", html)
+            self.assertIn(f"v{APP_VERSION}", html)
 
     def test_post_requires_valid_bearer_token(self) -> None:
         """Verify unauthenticated POSTs to `/api/health` are rejected with HTTP 401."""
@@ -458,6 +473,129 @@ class WeatherParserTest(unittest.TestCase):
         self.assertEqual(by_key["evening"]["icon"], "rain")
         self.assertEqual(by_key["evening"]["precipProbPct"], 65)
         self.assertEqual(by_key["night"]["tempF"], 30)
+
+
+class BambuClientTest(HealthBridgeServerTest):
+    """Unit & HTTP tests for Bambu X1C MQTT delta merging, AMS normalization, and printer config API."""
+
+    def test_mqtt_packet_builders_and_delta_merge(self) -> None:
+        connect_pkt = build_mqtt_connect_packet("hb-test", "bblp", "12345678")
+        self.assertEqual(connect_pkt[0], 0x10)
+        self.assertIn(b"MQTT", connect_pkt)
+        self.assertIn(b"bblp", connect_pkt)
+        sub_pkt = build_mqtt_subscribe_packet(1, "device/00M09A123/report")
+        self.assertEqual(sub_pkt[0], 0x82)
+        self.assertIn(b"device/00M09A123/report", sub_pkt)
+
+        state: dict = {}
+        merge_bambu_delta(
+            state,
+            {
+                "print": {
+                    "gcode_state": "RUNNING",
+                    "subtask_name": "HealthBridge_Case.gcode.3mf",
+                    "mc_percent": 45,
+                    "mc_remaining_time": 80,
+                    "layer_num": 90,
+                    "total_layer_num": 200,
+                    "nozzle_temper": 220.4,
+                    "nozzle_target_temper": 220,
+                    "bed_temper": 59.8,
+                    "bed_target_temper": 60,
+                    "chamber_temper": 38.2,
+                    "ams": {
+                        "tray_now": "1",
+                        "ams": [
+                            {
+                                "id": "0",
+                                "temp": "45.1",
+                                "humidity_raw": "16",
+                                "humidity": "5",
+                                "tray": [
+                                    {"id": "0", "tray_type": "PLA", "tray_color": "2A2A2DFF", "remain": 80},
+                                    {"id": "1", "tray_type": "PLA-CF", "tray_color": "8C2232FF", "remain": 55},
+                                ],
+                            }
+                        ],
+                    },
+                }
+            },
+        )
+        # Incremental delta that only updates temps & finishes job should preserve subtask_name and AMS trays
+        merge_bambu_delta(state, {"print": {"gcode_state": "FINISH", "mc_percent": 100, "nozzle_temper": 42.0}})
+
+        cfg = {
+            "id": "celebrimbor",
+            "name": "Celebrimbor",
+            "model": "X1C",
+            "amsModel": "AMS 2 Pro",
+            "ip": "192.168.1.141",
+        }
+        norm = normalize_bambu_state(
+            cfg, state, connected=True, last_update_at="2026-12-29T05:00:00Z", error=None, camera_available=True
+        )
+        self.assertEqual(norm["state"], "FINISHED")
+        self.assertEqual(norm["taskLabel"], "LAST TASK")
+        self.assertEqual(norm["taskName"], "HealthBridge_Case")
+        self.assertEqual(norm["temps"]["nozzle"], 42)
+        self.assertEqual(norm["temps"]["chamber"], 38)
+        self.assertEqual(norm["ams"]["tempC"], 45)
+        self.assertEqual(norm["ams"]["humidityPct"], 16)
+        self.assertEqual(norm["ams"]["activeTray"], "A2")
+        self.assertTrue(norm["ams"]["trays"][1]["loaded"])
+        self.assertEqual(norm["ams"]["trays"][1]["colorHex"], "#8C2232")
+        self.assertEqual(norm["ams"]["trays"][1]["remainPct"], 55)
+
+    def test_printers_demo_and_config_crud(self) -> None:
+        with urlopen(f"{self.base_url}/api/printers") as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+            self.assertFalse(body["configured"])
+
+        with urlopen(f"{self.base_url}/api/printers?demo=1") as resp:
+            demo = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(demo["configured"])
+            self.assertEqual([p["name"] for p in demo["printers"]], ["Celebrimbor", "Daedalus"])
+
+        # Unauthorized config access rejected
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(f"{self.base_url}/api/printers/config")
+        self.assertEqual(ctx.exception.code, 401)
+
+        auth_headers = {
+            "Authorization": "Bearer secret-token",
+            "Content-Type": "application/json",
+        }
+        add_req = Request(
+            f"{self.base_url}/api/printers/config",
+            data=json.dumps(
+                {
+                    "name": "Celebrimbor",
+                    "model": "X1C",
+                    "amsModel": "AMS 2 Pro",
+                    "ip": "192.168.1.141",
+                    "serial": "00M09A123456789",
+                    "accessCode": "87654321",
+                }
+            ).encode("utf-8"),
+            method="POST",
+            headers=auth_headers,
+        )
+        with urlopen(add_req) as resp:
+            saved = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(saved["ok"])
+            self.assertEqual(len(saved["printers"]), 1)
+            self.assertNotIn("accessCode", saved["printers"][0])
+            self.assertEqual(saved["printers"][0]["amsModel"], "AMS 2 Pro")
+
+        del_req = Request(
+            f"{self.base_url}/api/printers/config/celebrimbor",
+            method="DELETE",
+            headers={"Authorization": "Bearer secret-token"},
+        )
+        with urlopen(del_req) as resp:
+            removed = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(removed["ok"])
+            self.assertEqual(len(removed["printers"]), 0)
 
 
 if __name__ == "__main__":
