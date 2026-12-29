@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.LocationOn
@@ -132,6 +133,10 @@ fun HealthBridgeScreen(
     onLoadWeatherLocation: () -> Unit,
     onSaveWeatherLocation: (String, () -> Unit) -> Unit,
     onClearWeatherLocation: () -> Unit,
+    onLoadWorkoutConfig: () -> Unit,
+    onSaveWorkoutConfig: (String, String, Int, () -> Unit) -> Unit,
+    onRefreshWorkout: () -> Unit,
+    onClearWorkoutConfig: () -> Unit,
     onClearSyncLog: () -> Unit,
     onDismissBanner: () -> Unit
 ) {
@@ -149,7 +154,10 @@ fun HealthBridgeScreen(
     LaunchedEffect(selectedTab, uiState.settings.serverUrl) {
         when (selectedTab) {
             BridgeTab.CALENDARS -> onLoadCalendars(false)
-            BridgeTab.SETTINGS -> onLoadWeatherLocation()
+            BridgeTab.SETTINGS -> {
+                onLoadWeatherLocation()
+                onLoadWorkoutConfig()
+            }
             BridgeTab.BRIDGE -> Unit
         }
     }
@@ -244,6 +252,9 @@ fun HealthBridgeScreen(
                 onSaveYearlyStepGoal = onSaveYearlyStepGoal,
                 onSaveWeatherLocation = onSaveWeatherLocation,
                 onClearWeatherLocation = onClearWeatherLocation,
+                onSaveWorkoutConfig = onSaveWorkoutConfig,
+                onRefreshWorkout = onRefreshWorkout,
+                onClearWorkoutConfig = onClearWorkoutConfig,
                 onRequestHealthPermissions = onRequestHealthPermissions,
                 onOpenHealthConnectSettings = onOpenHealthConnectSettings
             )
@@ -944,6 +955,9 @@ private fun SettingsContent(
     onSaveYearlyStepGoal: (Long) -> Unit,
     onSaveWeatherLocation: (String, () -> Unit) -> Unit,
     onClearWeatherLocation: () -> Unit,
+    onSaveWorkoutConfig: (String, String, Int, () -> Unit) -> Unit,
+    onRefreshWorkout: () -> Unit,
+    onClearWorkoutConfig: () -> Unit,
     onRequestHealthPermissions: () -> Unit,
     onOpenHealthConnectSettings: () -> Unit
 ) {
@@ -951,6 +965,17 @@ private fun SettingsContent(
         mutableStateOf(uiState.settings.serverUrl)
     }
     var weatherQueryInput by rememberSaveable { mutableStateOf("") }
+    var workoutUrlInput by rememberSaveable { mutableStateOf("") }
+    var workoutSheetNameInput by remember(uiState.workoutControl.config?.sheetName) {
+        mutableStateOf(
+            uiState.workoutControl.config?.sheetName
+                ?.takeIf { it.isNotBlank() }
+                ?: "Compound Progression and Cardio"
+        )
+    }
+    var workoutRefreshSeconds by remember(uiState.workoutControl.config?.refreshSeconds) {
+        mutableStateOf(uiState.workoutControl.config?.refreshSeconds ?: 600)
+    }
     var tokenInput by remember(uiState.settings.apiToken) {
         mutableStateOf(uiState.settings.apiToken)
     }
@@ -1368,6 +1393,222 @@ private fun SettingsContent(
                     AnimatedVisibility(visible = weatherState.errorMessage != null) {
                         Text(
                             text = weatherState.errorMessage.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            val workoutState = uiState.workoutControl
+            val workoutConfig = workoutState.config
+            val workoutConfigured = workoutConfig?.configured == true
+            val workoutRefreshOptions = listOf(300, 600, 900, 1800, 3600)
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Workout Plan (Google Sheets)",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Button 3 toggle • Today's plan & next workout preview",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (workoutConfigured) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = onRefreshWorkout,
+                                    enabled = !workoutState.isRefreshing && !workoutState.isSaving
+                                ) {
+                                    if (workoutState.isRefreshing) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Refresh,
+                                            contentDescription = "Refresh workout sheet on Pi"
+                                        )
+                                    }
+                                }
+                                if (!workoutConfig.envManaged) {
+                                    TextButton(
+                                        onClick = onClearWorkoutConfig,
+                                        enabled = !workoutState.isSaving && !workoutState.isRefreshing
+                                    ) {
+                                        Text("Clear")
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (workoutConfigured) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.FitnessCenter,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = workoutConfig.sheetName.ifBlank { "Workout Plan" },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    val metaParts = buildList {
+                                        if (workoutConfig.urlHost.isNotBlank()) add(workoutConfig.urlHost)
+                                        add("Refreshes every ${workoutConfig.refreshSeconds / 60}m")
+                                        val parsedDays = workoutState.preview?.totalParsedDays ?: 0
+                                        if (parsedDays > 0) add("$parsedDays days")
+                                    }
+                                    Text(
+                                        text = metaParts.joinToString(" • "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    val preview = workoutState.preview
+                                    if (preview != null && preview.error == null) {
+                                        val todaySummary = preview.today?.let { t ->
+                                            if (t.hasWorkout) {
+                                                val detail = if (t.liftCount > 0) {
+                                                    "${t.completedLiftCount}/${t.liftCount} lifts"
+                                                } else {
+                                                    "Cardio"
+                                                }
+                                                "Today: ${t.focus.ifBlank { "Workout" }} ($detail)"
+                                            } else {
+                                                "Today: Rest Day"
+                                            }
+                                        }
+                                        val nextSummary = preview.nextWorkout?.let { n ->
+                                            val whenLbl = n.relativeLabel ?: n.weekdayShort
+                                            "Next: ${n.weekdayShort} ($whenLbl)"
+                                        }
+                                        val summaryLine = listOfNotNull(todaySummary, nextSummary)
+                                            .joinToString(" • ")
+                                        if (summaryLine.isNotBlank()) {
+                                            Text(
+                                                text = summaryLine,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = workoutSheetNameInput,
+                        onValueChange = { workoutSheetNameInput = it },
+                        label = { Text("Sheet title") },
+                        placeholder = { Text("Compound Progression and Cardio") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = workoutUrlInput,
+                        onValueChange = { workoutUrlInput = it },
+                        label = { Text("Google Sheets link or CSV URL") },
+                        placeholder = { Text("https://docs.google.com/spreadsheets/d/…") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Text(
+                        text = "Pi refresh interval",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        workoutRefreshOptions.forEach { sec ->
+                            val label = if (sec >= 3600) "${sec / 3600}h" else "${sec / 60}m"
+                            FilterChip(
+                                selected = workoutRefreshSeconds == sec,
+                                onClick = { workoutRefreshSeconds = sec },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = {
+                            onSaveWorkoutConfig(
+                                workoutUrlInput,
+                                workoutSheetNameInput,
+                                workoutRefreshSeconds
+                            ) {
+                                workoutUrlInput = ""
+                            }
+                        },
+                        enabled = !workoutState.isSaving && workoutUrlInput.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (workoutState.isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Saving & syncing sheet...")
+                        } else {
+                            Text(if (workoutConfigured) "Update & Sync Sheet" else "Save & Sync Sheet")
+                        }
+                    }
+
+                    Text(
+                        text = "Share as 'Anyone with the link can view' or File → Share → Publish to web → CSV.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    AnimatedVisibility(visible = workoutState.errorMessage != null) {
+                        Text(
+                            text = workoutState.errorMessage.orEmpty(),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error
                         )
@@ -1937,6 +2178,10 @@ private fun HealthBridgeDashboardPreview() {
             onLoadWeatherLocation = {},
             onSaveWeatherLocation = { _, _ -> },
             onClearWeatherLocation = {},
+            onLoadWorkoutConfig = {},
+            onSaveWorkoutConfig = { _, _, _, _ -> },
+            onRefreshWorkout = {},
+            onClearWorkoutConfig = {},
             onClearSyncLog = {},
             onDismissBanner = {}
         )

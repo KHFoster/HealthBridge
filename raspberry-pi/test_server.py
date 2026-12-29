@@ -7,7 +7,7 @@ import json
 import tempfile
 import threading
 import unittest
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -23,6 +23,12 @@ from calendar_ics import CalendarClient, parse_ics_to_window
 from homelab_client import HomelabManager, parse_pihole_v6_summary, parse_ping_latency_ms
 from server import APP_VERSION, HealthBridgeServer, HealthDatabase
 from weather_client import WeatherClient, parse_open_meteo_forecast
+from workout_client import (
+    WorkoutClient,
+    normalize_google_sheets_csv_url,
+    parse_workout_csv,
+    select_workout_window,
+)
 
 
 class HealthBridgeServerTest(unittest.TestCase):
@@ -49,6 +55,10 @@ class HealthBridgeServerTest(unittest.TestCase):
             config_file=Path(self._tmp.name) / "homelab_config.json",
             start_prober=False,
         )
+        self.workout_client = WorkoutClient(
+            config_file=Path(self._tmp.name) / "workout_config.json",
+            env_url="",
+        )
         self.server = HealthBridgeServer(
             ("127.0.0.1", 0),
             db=self.db,
@@ -57,6 +67,7 @@ class HealthBridgeServerTest(unittest.TestCase):
             weather_client=self.weather_client,
             bambu_manager=self.bambu_manager,
             homelab_manager=self.homelab_manager,
+            workout_client=self.workout_client,
         )
         port = self.server.server_address[1]
         self.base_url = f"http://127.0.0.1:{port}"
@@ -656,6 +667,185 @@ class BambuClientTest(HealthBridgeServerTest):
             self.assertTrue(saved["piholePasswordSet"])
             self.assertNotIn("piholePassword", saved)
             self.assertEqual(len(saved["hosts"]), 2)
+
+    def test_workout_url_normalization_csv_parser_and_api(self) -> None:
+        """Verify Google Sheets URL normalization, calendar-grid CSV parsing, window selection, and `/api/workout`."""
+        self.assertEqual(
+            normalize_google_sheets_csv_url(
+                "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOp/edit?usp=sharing#gid=42"
+            ),
+            "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOp/export?format=csv&gid=42",
+        )
+        self.assertEqual(
+            normalize_google_sheets_csv_url(
+                "https://docs.google.com/spreadsheets/d/e/2PACX-1vTest/pubhtml?gid=0&single=true"
+            ),
+            "https://docs.google.com/spreadsheets/d/e/2PACX-1vTest/pub?gid=0&single=true&output=csv",
+        )
+        with self.assertRaises(ValueError):
+            normalize_google_sheets_csv_url("ftp://example.com/sheet.csv")
+
+        # Recreate the Compound Progression and Cardio horizontal 7-day grid (including Thursday's 5-col N..R block)
+        import csv as _csv
+        import io as _io
+
+        grid = [[""] * 30 for _ in range(28)]
+        # Rows 0-5: Frozen Big Three header
+        grid[0][1], grid[0][4], grid[0][8] = "The Big Three - Lifetime", "The Big Three - Current", "The Big Three - Goals"
+        grid[1][4:8] = ["Lift", "Weight", "BW", "Strength Ratio"]
+        grid[1][8:12] = ["Lift", "Weight", "BW", "Strength Ratio"]
+        grid[2][4:8] = ["Bench", "292.5", "220", "1.33"]
+        grid[2][8:12] = ["Bench", "300", "190", "1.58"]
+        grid[3][4:8] = ["Squat", "445", "220", "2.02"]
+        grid[3][8:12] = ["Squat", "455", "190", "2.39"]
+        grid[4][4:8] = ["Deadlift", "525", "220", "2.39"]
+        grid[4][8:12] = ["Deadlift", "545", "190", "2.87"]
+        grid[5][4:6] = ["Raw Total", "1262.5"]
+        grid[5][8:10] = ["Raw Total", "1300"]
+
+        # Week 1 (Row 7): Mon=1(B..E), Tue=5(F..I), Wed=9(J..M), Thu=13(N..R 5 cols!), Fri=18(S..V), Sat=22(W..Z), Sun=26(AA..AD)
+        day_specs = [
+            (1, "Monday", "12/7/2026", "Lakewood", 4),
+            (5, "Tuesday", "12/8/2026", "121 Fitness", 4),
+            (9, "Wednesday", "12/9/2026", "Steris Gym", 4),
+            (13, "Thursday", "12/10/2026", "Lakewood", 5),
+            (18, "Friday", "12/11/2026", "", 4),
+            (22, "Saturday", "12/12/2026", "Lakewood", 4),
+            (26, "Sunday", "12/13/2026", "", 4),
+        ]
+        for col, name, dt_str, loc, width in day_specs:
+            vol_col = col + width - 1
+            grid[7][col] = name
+            grid[7][col + 1] = dt_str
+            grid[7][vol_col] = loc
+            grid[8][col + 1], grid[8][col + 2], grid[8][vol_col] = "Exercise", "Time", "Cals"
+            grid[9][col] = "Cardio"
+            grid[10][col + 1], grid[10][col + 2], grid[10][vol_col] = "Lift", "Details", "Volume\nComplete"
+            grid[17][col] = "Weight"
+
+        # Thursday (col=13, vol_col=17 with spacer at 16)
+        thu_lifts = [
+            ("Squat", "4*10", "185, 205, 225x2"),
+            ("Goodmorning", "3*8", "135"),
+            ("Hip Thrust", "4*8", "45s"),
+            ("Calf Raise", "4*12-15", "50, 70"),
+            ("Ab/Adductor", "3*12/12", ""),
+            ("Back Extension", "4*12", "25"),
+        ]
+        for idx, (nm, det, vol) in enumerate(thu_lifts):
+            grid[11 + idx][14], grid[11 + idx][15], grid[11 + idx][17] = nm, det, vol
+
+        # Saturday (col=22, vol_col=25) with Swim cardio + 7th lift sharing the Weight row (row 17)
+        grid[9][23], grid[9][24] = "Swim", "12 Laps"
+        sat_lifts = [
+            ("Deadlift", "4*10 @ 225+", "225, 245, 265"),
+            ("Lat Pull", "3*12", "130, 150x2"),
+            ("Preacher Curl", "3*12", ""),
+            ("Side Raises", "4*12 @ 25+", ""),
+            ("Front Raises", "4*12 @ 15", ""),
+            ("Cable Curls", "4-5*12", "50, 40x4"),
+            ("Back Extension", "4*12 @ 25+", ""),
+        ]
+        for idx, (nm, det, vol) in enumerate(sat_lifts):
+            grid[11 + idx][23], grid[11 + idx][24], grid[11 + idx][25] = nm, det, vol
+
+        # Week 2 (Row 19): Mon 12/14/2026 & Tue 12/15/2026 with notes
+        for col, name, dt_str, loc in [(1, "Monday", "12/14/2026", "Lakewood"), (5, "Tuesday", "12/15/2026", "Lakewood")]:
+            grid[19][col], grid[19][col + 1], grid[19][col + 3] = name, dt_str, loc
+            grid[20][col + 1], grid[20][col + 2], grid[20][col + 3] = "Exercise", "Time", "Cals"
+            grid[21][col] = "Cardio"
+            grid[22][col + 1], grid[22][col + 2], grid[22][col + 3] = "Lift", "Details", "Volume Complete"
+            grid[24][col] = "Weight"
+        grid[21][2], grid[21][3] = "Swim", "14 Laps"
+        grid[23][2] = "*Additional @ Castlewood"
+        grid[23][6], grid[23][7], grid[23][8] = "Bench", "4*8", "205, 225"
+        grid[25][5] = "completed 12/16"
+
+        buf = _io.StringIO()
+        _csv.writer(buf).writerows(grid)
+        sample_csv = buf.getvalue()
+
+        parsed = parse_workout_csv(sample_csv)
+        self.assertIsNotNone(parsed["bigThree"])
+        self.assertEqual(parsed["bigThree"]["currentTotal"], 1262.5)
+        self.assertEqual(parsed["bigThree"]["goalTotal"], 1300.0)
+        self.assertEqual(len(parsed["bigThree"]["lifts"]), 3)
+
+        # Thursday 12/10/2026 is a training day; Friday 12/11 is rest -> Next Workout must be Saturday 12/12
+        win_thu = select_workout_window(parsed, today=date(2026, 12, 10))
+        self.assertTrue(win_thu["today"]["hasWorkout"])
+        self.assertEqual(win_thu["today"]["location"], "Lakewood")
+        self.assertEqual(win_thu["today"]["liftCount"], 6)
+        self.assertEqual(win_thu["today"]["completedLiftCount"], 5)
+        self.assertEqual(win_thu["today"]["status"], "in_progress")
+
+        next_sat = win_thu["nextWorkout"]
+        self.assertIsNotNone(next_sat)
+        self.assertEqual(next_sat["date"], "2026-12-12")
+        self.assertEqual(next_sat["relativeLabel"], "In 2 days")
+        self.assertEqual(next_sat["cardio"][0]["exercise"], "Swim")
+        self.assertEqual(next_sat["cardio"][0]["time"], "12 Laps")
+        # Verifies 7th lift ("Back Extension") sharing the "Weight" row is captured
+        self.assertEqual(next_sat["liftCount"], 7)
+        self.assertEqual(next_sat["lifts"][-1]["name"], "Back Extension")
+        self.assertEqual(next_sat["lifts"][-1]["details"], "4*12 @ 25+")
+
+        # Friday 12/11/2026 is a Rest Day -> Today = rest, Last = Thu, Next = Tomorrow (Sat)
+        win_fri = select_workout_window(parsed, today=date(2026, 12, 11))
+        self.assertFalse(win_fri["today"]["hasWorkout"])
+        self.assertEqual(win_fri["today"]["status"], "rest")
+        self.assertEqual(win_fri["lastWorkout"]["date"], "2026-12-10")
+        self.assertEqual(win_fri["nextWorkout"]["relativeLabel"], "Tomorrow")
+
+        # Monday 12/14/2026 captures Swim cardio + "*Additional @ Castlewood" note; Tuesday 12/15 captures "completed 12/16"
+        mon = parsed["days"][date(2026, 12, 14)]
+        self.assertEqual(mon["cardio"][0]["time"], "14 Laps")
+        self.assertIn("Additional @ Castlewood", mon["notes"])
+        tue = parsed["days"][date(2026, 12, 15)]
+        self.assertIn("completed 12/16", tue["notes"])
+
+        # API tests: demo mode, auth protection, save & clear config
+        with urlopen(f"{self.base_url}/api/workout?demo=1") as resp:
+            demo = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(demo["configured"])
+            self.assertTrue(demo["demo"])
+            self.assertTrue(demo["today"]["hasWorkout"])
+            self.assertIsNotNone(demo["nextWorkout"])
+            self.assertEqual(len(demo["weekDays"]), 7)
+
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(f"{self.base_url}/api/workout/config")
+        self.assertEqual(ctx.exception.code, 401)
+
+        save_req = Request(
+            f"{self.base_url}/api/workout/config",
+            data=json.dumps(
+                {
+                    "url": "https://docs.google.com/spreadsheets/d/1TestSheetId123/edit#gid=0",
+                    "sheetName": "Compound Progression and Cardio",
+                    "refreshSeconds": 600,
+                }
+            ).encode("utf-8"),
+            method="POST",
+            headers={"Authorization": "Bearer secret-token", "Content-Type": "application/json"},
+        )
+        with urlopen(save_req) as resp:
+            saved = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(saved["ok"])
+            self.assertTrue(saved["configured"])
+            self.assertTrue(saved["urlSet"])
+            self.assertNotIn("url", saved)
+            self.assertEqual(saved["urlHost"], "docs.google.com")
+
+        del_req = Request(
+            f"{self.base_url}/api/workout/config",
+            method="DELETE",
+            headers={"Authorization": "Bearer secret-token"},
+        )
+        with urlopen(del_req) as resp:
+            cleared = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(cleared["ok"])
+            self.assertFalse(cleared["configured"])
 
 
 if __name__ == "__main__":

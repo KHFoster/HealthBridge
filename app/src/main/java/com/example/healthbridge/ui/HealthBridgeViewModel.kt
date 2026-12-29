@@ -10,9 +10,13 @@ import com.example.healthbridge.data.model.CalendarSource
 import com.example.healthbridge.data.model.HealthSummary
 import com.example.healthbridge.data.model.MetricCategory
 import com.example.healthbridge.data.model.WeatherLocation
+import com.example.healthbridge.data.model.WorkoutConfig
+import com.example.healthbridge.data.model.WorkoutPreviewResponse
 import com.example.healthbridge.data.network.CalendarSourcesResult
 import com.example.healthbridge.data.network.UploadResult
 import com.example.healthbridge.data.network.WeatherLocationResult
+import com.example.healthbridge.data.network.WorkoutConfigResult
+import com.example.healthbridge.data.network.WorkoutPreviewResult
 import com.example.healthbridge.data.preferences.SyncSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +50,17 @@ data class WeatherLocationState(
     val hasLoaded: Boolean = false
 )
 
+/** State for the Workout Plan card in Settings controlling the Pi Button 3 Google Sheet view. */
+data class WorkoutControlState(
+    val config: WorkoutConfig? = null,
+    val preview: WorkoutPreviewResponse? = null,
+    val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val errorMessage: String? = null,
+    val hasLoaded: Boolean = false
+)
+
 /**
  * Single immutable UI state rendered by [HealthBridgeScreen].
  */
@@ -66,6 +81,7 @@ data class HealthBridgeUiState(
     val connectionTest: ConnectionTestState = ConnectionTestState(),
     val calendarControl: CalendarControlState = CalendarControlState(),
     val weatherControl: WeatherLocationState = WeatherLocationState(),
+    val workoutControl: WorkoutControlState = WorkoutControlState(),
     val statusBanner: String? = null
 )
 
@@ -588,6 +604,242 @@ class HealthBridgeViewModel(
                     _uiState.update {
                         it.copy(
                             weatherControl = it.weatherControl.copy(
+                                isSaving = false,
+                                errorMessage = result.message
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** Fetches the saved workout spreadsheet configuration (and cached preview) from the Pi. */
+    fun loadWorkoutConfig() {
+        val currentSettings = _uiState.value.settings
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    workoutControl = it.workoutControl.copy(
+                        isLoading = true,
+                        errorMessage = null
+                    )
+                )
+            }
+            when (
+                val result = container.piApiClient.fetchWorkoutConfig(
+                    serverUrl = currentSettings.serverUrl,
+                    apiToken = currentSettings.apiToken
+                )
+            ) {
+                is WorkoutConfigResult.Success -> {
+                    val preview = if (result.config.configured) {
+                        when (
+                            val prev = container.piApiClient.fetchWorkoutPreview(
+                                serverUrl = currentSettings.serverUrl,
+                                apiToken = currentSettings.apiToken,
+                                forceRefresh = false
+                            )
+                        ) {
+                            is WorkoutPreviewResult.Success -> prev.preview
+                            is WorkoutPreviewResult.Failure -> null
+                        }
+                    } else {
+                        null
+                    }
+                    _uiState.update {
+                        it.copy(
+                            workoutControl = it.workoutControl.copy(
+                                config = result.config,
+                                preview = preview,
+                                isLoading = false,
+                                errorMessage = preview?.error,
+                                hasLoaded = true
+                            )
+                        )
+                    }
+                }
+                is WorkoutConfigResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            workoutControl = it.workoutControl.copy(
+                                isLoading = false,
+                                errorMessage = result.message,
+                                hasLoaded = true
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** Saves a Google Sheets URL, title, and refresh interval on the Pi and pulls fresh data. */
+    fun saveWorkoutConfig(
+        sheetUrl: String,
+        sheetName: String,
+        refreshSeconds: Int,
+        onSuccess: () -> Unit = {}
+    ) {
+        val validationError = container.piApiClient.validateWorkoutSheetUrl(sheetUrl)
+        if (validationError != null) {
+            _uiState.update {
+                it.copy(
+                    workoutControl = it.workoutControl.copy(errorMessage = validationError)
+                )
+            }
+            return
+        }
+        val currentSettings = _uiState.value.settings
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    workoutControl = it.workoutControl.copy(
+                        isSaving = true,
+                        errorMessage = null
+                    )
+                )
+            }
+            when (
+                val result = container.piApiClient.saveWorkoutConfig(
+                    serverUrl = currentSettings.serverUrl,
+                    apiToken = currentSettings.apiToken,
+                    sheetUrl = sheetUrl,
+                    sheetName = sheetName,
+                    refreshSeconds = refreshSeconds
+                )
+            ) {
+                is WorkoutConfigResult.Success -> {
+                    val previewResult = container.piApiClient.fetchWorkoutPreview(
+                        serverUrl = currentSettings.serverUrl,
+                        apiToken = currentSettings.apiToken,
+                        forceRefresh = true
+                    )
+                    val preview = (previewResult as? WorkoutPreviewResult.Success)?.preview
+                    val sheetError = preview?.error ?: (previewResult as? WorkoutPreviewResult.Failure)?.message
+                    val banner = if (sheetError == null) {
+                        val days = preview?.totalParsedDays ?: 0
+                        if (days > 0) {
+                            "Workout sheet connected ($days days parsed)."
+                        } else {
+                            "Workout sheet saved on Raspberry Pi."
+                        }
+                    } else {
+                        "Saved URL, but Pi could not parse the sheet yet."
+                    }
+                    _uiState.update {
+                        it.copy(
+                            workoutControl = it.workoutControl.copy(
+                                config = result.config,
+                                preview = preview,
+                                isSaving = false,
+                                errorMessage = sheetError,
+                                hasLoaded = true
+                            ),
+                            statusBanner = banner
+                        )
+                    }
+                    onSuccess()
+                }
+                is WorkoutConfigResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            workoutControl = it.workoutControl.copy(
+                                isSaving = false,
+                                errorMessage = result.message
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** Forces the Raspberry Pi to immediately re-download and re-parse the Google Sheet. */
+    fun refreshWorkoutOnPi() {
+        val currentSettings = _uiState.value.settings
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    workoutControl = it.workoutControl.copy(
+                        isRefreshing = true,
+                        errorMessage = null
+                    )
+                )
+            }
+            when (
+                val result = container.piApiClient.fetchWorkoutPreview(
+                    serverUrl = currentSettings.serverUrl,
+                    apiToken = currentSettings.apiToken,
+                    forceRefresh = true
+                )
+            ) {
+                is WorkoutPreviewResult.Success -> {
+                    val err = result.preview.error
+                    _uiState.update {
+                        it.copy(
+                            workoutControl = it.workoutControl.copy(
+                                preview = result.preview,
+                                isRefreshing = false,
+                                errorMessage = err
+                            ),
+                            statusBanner = if (err == null) {
+                                "Workout plan refreshed on Raspberry Pi."
+                            } else {
+                                null
+                            }
+                        )
+                    }
+                }
+                is WorkoutPreviewResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            workoutControl = it.workoutControl.copy(
+                                isRefreshing = false,
+                                errorMessage = result.message
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** Clears the saved workout spreadsheet configuration on the Raspberry Pi. */
+    fun clearWorkoutConfig() {
+        val currentSettings = _uiState.value.settings
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    workoutControl = it.workoutControl.copy(
+                        isSaving = true,
+                        errorMessage = null
+                    )
+                )
+            }
+            when (
+                val result = container.piApiClient.clearWorkoutConfig(
+                    serverUrl = currentSettings.serverUrl,
+                    apiToken = currentSettings.apiToken
+                )
+            ) {
+                is WorkoutConfigResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            workoutControl = it.workoutControl.copy(
+                                config = result.config,
+                                preview = null,
+                                isSaving = false,
+                                errorMessage = null
+                            ),
+                            statusBanner = "Workout spreadsheet disconnected."
+                        )
+                    }
+                }
+                is WorkoutConfigResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            workoutControl = it.workoutControl.copy(
                                 isSaving = false,
                                 errorMessage = result.message
                             )

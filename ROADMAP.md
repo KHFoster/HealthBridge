@@ -1,8 +1,8 @@
 # HealthBridge Roadmap & Multi-Device Handoff
 
 Current pre-1.0 versions:
-- **Android App:** `v0.9.0` (`app/build.gradle.kts`, version callout in **Settings**)
-- **Raspberry Pi Server & Dashboard:** `v0.9.1` (`raspberry-pi/server.py`, `raspberry-pi/static/index.html`, `/healthz`)
+- **Android App:** `v0.9.2` (`app/build.gradle.kts`, version callout in **Settings**, includes Workout Plan Google Sheets control)
+- **Raspberry Pi Server & Dashboard:** `v0.9.2` (`raspberry-pi/server.py`, `raspberry-pi/static/index.html`, `/healthz`)
 
 ---
 
@@ -14,7 +14,7 @@ Repeated presses on buttons with multiple views cycle cleanly between sub-views 
 | :--- | :--- | :--- | :--- |
 | **1** (`GPIO17`, Pin 11) | CF Burgundy | Screen On / Off blackout overlay | — |
 | **2** (`GPIO27`, Pin 13) | Iridium Gold | Clock Face + Live Current Weather | *(Optional future weather radar)* |
-| **3** (`GPIO22`, Pin 15) | Iridium Gold | Health Dashboard (Today + YTD Steps, `mi`/`lbs`, Sleep/Wake times) | **Planned:** Upcoming Workout *(from workout spreadsheet)* |
+| **3** (`GPIO22`, Pin 15) | Iridium Gold | Health Dashboard (Today + YTD Steps, `mi`/`lbs`, Sleep/Wake times) | **Implemented (`v0.9.2`):** Workout Plan *(Google Sheets Today + Next Workout + Week & Big Three)* |
 | **4** (`GPIO23`, Pin 16) | Iridium Gold | Calendar + 4-Part Daypart & Per-Event Hourly Forecast + Sunrise/Sunset + Auto-Scroll | **Planned:** Traffic / Local News / Local Alerts |
 | **5** (`GPIO24`, Pin 18) | Iridium Gold | 3D Printers *(2× Bambu Lab X1C LAN MQTT + AMS / AMS 2 Pro + RTSPS snapshots)* | **Implemented (`v0.9.1`):** Home Server & Network *(Ubuntu agent + Docker + LAN/WAN uptime & latency + Pi-hole v6 HTTPS)* |
 
@@ -22,10 +22,10 @@ Repeated presses on buttons with multiple views cycle cleanly between sub-views 
 
 ## Next Tasks (In Priority Order)
 
-### 1. Button 3 Toggle — Upcoming Workout View (`v0.9.2`)
-- [ ] Confirm workout spreadsheet source (Google Sheets CSV export URL vs. Excel/OneDrive vs. local `.xlsx`) and column layout (date/day, workout title, exercises, sets × reps, target weight/RPE, notes).
-- [ ] Add a zero-dependency Python parser module (`raspberry-pi/workout_client.py`) with RAM caching and gitignored config file (`workout_config.json`), plus `/api/workout` (`?demo=1`, `?refresh=1`) and unit tests.
-- [ ] Convert `BUTTON_MAP[3]` to `action: "cycle"` (`["health", "workout"]`) with `● ○ 3` / `○ ● 3` header dots and slow auto-scroll for long sessions.
+### 1. Button 3 Toggle — Upcoming Workout View (`v0.9.2`) — Completed
+- [x] Confirmed Google Sheets calendar-grid format (*Compound Progression and Cardio*) with Today's Plan + Next Workout preview.
+- [x] Added zero-dependency Python parser module (`raspberry-pi/workout_client.py`) with RAM caching and gitignored config file (`workout_config.json`), plus `/api/workout` (`?demo=1`, `?refresh=1`), `/api/workout/config`, and unit tests.
+- [x] Converted `BUTTON_MAP[3]` to `action: "cycle"` (`["health", "workout"]`) with `● ○ 3` / `○ ● 3` header dots and slow auto-scroll for long sessions.
 
 ### 2. Button 4 Toggle — Traffic, Local News & Alerts (`v0.9.3`)
 - [ ] Confirm commute corridors/routes, preferred local news RSS feeds, and local alert/incident sources.

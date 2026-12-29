@@ -5,8 +5,12 @@ import com.example.healthbridge.data.model.CalendarSource
 import com.example.healthbridge.data.model.CalendarSourcesResponse
 import com.example.healthbridge.data.model.HealthPayload
 import com.example.healthbridge.data.model.SetWeatherLocationRequest
+import com.example.healthbridge.data.model.SetWorkoutConfigRequest
 import com.example.healthbridge.data.model.WeatherLocation
 import com.example.healthbridge.data.model.WeatherLocationResponse
+import com.example.healthbridge.data.model.WorkoutConfig
+import com.example.healthbridge.data.model.WorkoutConfigResponse
+import com.example.healthbridge.data.model.WorkoutPreviewResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -61,6 +65,34 @@ sealed class WeatherLocationResult {
         val message: String,
         val statusCode: Int? = null
     ) : WeatherLocationResult()
+}
+
+/**
+ * Outcome of a workout spreadsheet config read/save/delete request against the Raspberry Pi server.
+ */
+sealed class WorkoutConfigResult {
+    /** Request succeeded and returned the redacted workout configuration from the Pi. */
+    data class Success(val config: WorkoutConfig) : WorkoutConfigResult()
+
+    /** Request failed due to invalid URL, auth rejection, or unreachable Pi. */
+    data class Failure(
+        val message: String,
+        val statusCode: Int? = null
+    ) : WorkoutConfigResult()
+}
+
+/**
+ * Outcome of reading or force-refreshing the parsed workout preview from `GET /api/workout`.
+ */
+sealed class WorkoutPreviewResult {
+    /** Request succeeded and returned today's + next workout preview metadata. */
+    data class Success(val preview: WorkoutPreviewResponse) : WorkoutPreviewResult()
+
+    /** Request failed due to network error or incompatible Pi server version. */
+    data class Failure(
+        val message: String,
+        val statusCode: Int? = null
+    ) : WorkoutPreviewResult()
 }
 
 /**
@@ -448,6 +480,153 @@ class PiApiClient(
             WeatherLocationResult.Failure("Unexpected server response: ${e.message ?: "invalid JSON"}")
         } catch (e: IOException) {
             WeatherLocationResult.Failure("Cannot reach Raspberry Pi: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    /** Validates a Google Sheets (or direct CSV) URL entered by the user. */
+    fun validateWorkoutSheetUrl(rawUrl: String): String? {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty()) return "Paste a Google Sheets link or published CSV URL."
+        val parsed = trimmed.toHttpUrlOrNull()
+            ?: return "URL must start with http:// or https:// and include a valid host."
+        if (parsed.scheme != "http" && parsed.scheme != "https") {
+            return "Only http:// and https:// URLs are supported."
+        }
+        return null
+    }
+
+    /** Derives the Raspberry Pi's `/api/workout/config` URL from [serverUrl]. */
+    fun resolveWorkoutConfigUrl(serverUrl: String): String? {
+        val base = serverUrl.trim().toHttpUrlOrNull() ?: return null
+        return base.newBuilder()
+            .encodedPath("/api/workout/config")
+            .query(null)
+            .fragment(null)
+            .build()
+            .toString()
+    }
+
+    /** Fetches the currently saved workout spreadsheet config (redacted) from the Raspberry Pi. */
+    suspend fun fetchWorkoutConfig(
+        serverUrl: String,
+        apiToken: String
+    ): WorkoutConfigResult = withContext(Dispatchers.IO) {
+        val targetUrl = resolveWorkoutConfigUrl(serverUrl)
+            ?: return@withContext WorkoutConfigResult.Failure(
+                "Configure a valid Raspberry Pi Server URL in Settings first."
+            )
+        val request = buildAuthedRequest(targetUrl, apiToken).get().build()
+        executeWorkoutConfigCall(request)
+    }
+
+    /** Saves a Google Sheets URL, title, and refresh interval on the Raspberry Pi. */
+    suspend fun saveWorkoutConfig(
+        serverUrl: String,
+        apiToken: String,
+        sheetUrl: String,
+        sheetName: String,
+        refreshSeconds: Int = 600
+    ): WorkoutConfigResult = withContext(Dispatchers.IO) {
+        validateWorkoutSheetUrl(sheetUrl)?.let {
+            return@withContext WorkoutConfigResult.Failure(it)
+        }
+        val targetUrl = resolveWorkoutConfigUrl(serverUrl)
+            ?: return@withContext WorkoutConfigResult.Failure(
+                "Configure a valid Raspberry Pi Server URL in Settings first."
+            )
+        val bodyJson = json.encodeToString(
+            SetWorkoutConfigRequest.serializer(),
+            SetWorkoutConfigRequest(
+                url = sheetUrl.trim(),
+                sheetName = sheetName.trim().ifEmpty { "Compound Progression and Cardio" },
+                refreshSeconds = refreshSeconds.coerceIn(60, 86_400)
+            )
+        )
+        val request = buildAuthedRequest(targetUrl, apiToken)
+            .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
+            .header("Content-Type", "application/json")
+            .build()
+        executeWorkoutConfigCall(request)
+    }
+
+    /** Clears the saved workout spreadsheet config on the Raspberry Pi. */
+    suspend fun clearWorkoutConfig(
+        serverUrl: String,
+        apiToken: String
+    ): WorkoutConfigResult = withContext(Dispatchers.IO) {
+        val targetUrl = resolveWorkoutConfigUrl(serverUrl)
+            ?: return@withContext WorkoutConfigResult.Failure(
+                "Configure a valid Raspberry Pi Server URL in Settings first."
+            )
+        val request = buildAuthedRequest(targetUrl, apiToken).delete().build()
+        executeWorkoutConfigCall(request)
+    }
+
+    /** Fetches or force-refreshes the parsed workout preview (`GET /api/workout`) on the Pi. */
+    suspend fun fetchWorkoutPreview(
+        serverUrl: String,
+        apiToken: String,
+        forceRefresh: Boolean = false
+    ): WorkoutPreviewResult = withContext(Dispatchers.IO) {
+        val base = serverUrl.trim().toHttpUrlOrNull()
+            ?: return@withContext WorkoutPreviewResult.Failure(
+                "Configure a valid Raspberry Pi Server URL in Settings first."
+            )
+        val targetUrl = base.newBuilder()
+            .encodedPath("/api/workout")
+            .query(if (forceRefresh) "refresh=1" else null)
+            .fragment(null)
+            .build()
+            .toString()
+        val request = buildAuthedRequest(targetUrl, apiToken).get().build()
+        try {
+            httpClient.newCall(request).execute().use { response ->
+                val code = response.code
+                val rawBody = response.body.string()
+                if (response.isSuccessful) {
+                    val parsed = json.decodeFromString(WorkoutPreviewResponse.serializer(), rawBody)
+                    WorkoutPreviewResult.Success(parsed)
+                } else {
+                    val msg = if (code == 404) {
+                        "Pi server needs the v0.9.2 workout update (HTTP 404)."
+                    } else {
+                        "Server returned HTTP $code"
+                    }
+                    WorkoutPreviewResult.Failure(message = msg, statusCode = code)
+                }
+            }
+        } catch (e: SerializationException) {
+            WorkoutPreviewResult.Failure("Unexpected server response: ${e.message ?: "invalid JSON"}")
+        } catch (e: IOException) {
+            WorkoutPreviewResult.Failure("Cannot reach Raspberry Pi: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    private fun executeWorkoutConfigCall(request: Request): WorkoutConfigResult {
+        return try {
+            httpClient.newCall(request).execute().use { response ->
+                val code = response.code
+                val rawBody = response.body.string()
+                if (response.isSuccessful) {
+                    val parsed = json.decodeFromString(WorkoutConfigResponse.serializer(), rawBody)
+                    WorkoutConfigResult.Success(parsed.toConfig())
+                } else {
+                    val serverError = runCatching {
+                        json.decodeFromString(WorkoutConfigResponse.serializer(), rawBody).error
+                    }.getOrNull()
+                    val msg = when {
+                        !serverError.isNullOrBlank() -> serverError
+                        code == 401 || code == 403 -> "Auth rejected (HTTP $code). Check your Bearer token."
+                        code == 404 -> "Pi server needs the v0.9.2 workout update (HTTP 404)."
+                        else -> "Server returned HTTP $code"
+                    }
+                    WorkoutConfigResult.Failure(message = msg, statusCode = code)
+                }
+            }
+        } catch (e: SerializationException) {
+            WorkoutConfigResult.Failure("Unexpected server response: ${e.message ?: "invalid JSON"}")
+        } catch (e: IOException) {
+            WorkoutConfigResult.Failure("Cannot reach Raspberry Pi: ${e.message ?: e.javaClass.simpleName}")
         }
     }
 

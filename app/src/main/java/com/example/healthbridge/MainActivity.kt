@@ -84,6 +84,10 @@ class MainActivity : ComponentActivity() {
                     onLoadWeatherLocation = viewModel::loadWeatherLocation,
                     onSaveWeatherLocation = viewModel::saveWeatherLocation,
                     onClearWeatherLocation = viewModel::clearWeatherLocation,
+                    onLoadWorkoutConfig = viewModel::loadWorkoutConfig,
+                    onSaveWorkoutConfig = viewModel::saveWorkoutConfig,
+                    onRefreshWorkout = viewModel::refreshWorkoutOnPi,
+                    onClearWorkoutConfig = viewModel::clearWorkoutConfig,
                     onClearSyncLog = viewModel::clearSyncLog,
                     onDismissBanner = viewModel::clearBanner
                 )

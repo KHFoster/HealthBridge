@@ -28,12 +28,13 @@ from bambu_client import BambuManager, build_demo_printers
 from calendar_ics import CalendarClient, build_demo_calendar
 from homelab_client import HomelabManager, build_demo_homelab
 from weather_client import WeatherClient, build_demo_weather
+from workout_client import WorkoutClient, build_demo_workout
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
 # Semantic pre-1.0 release identifier surfaced on /healthz and verified by the dashboard UI.
-APP_VERSION = "0.9.1"
+APP_VERSION = "0.9.2"
 
 # Runtime configuration loaded from environment variables (see healthbridge.service).
 DEFAULT_HOST = os.environ.get("HEALTHBRIDGE_HOST", "0.0.0.0")
@@ -56,6 +57,10 @@ DEFAULT_PRINTERS_FILE = Path(
 DEFAULT_HOMELAB_FILE = Path(
     os.environ.get("HEALTHBRIDGE_HOMELAB_FILE", str(BASE_DIR / "homelab_config.json"))
 )
+DEFAULT_WORKOUT_FILE = Path(
+    os.environ.get("HEALTHBRIDGE_WORKOUT_FILE", str(BASE_DIR / "workout_config.json"))
+)
+DEFAULT_WORKOUT_REFRESH_SEC = int(os.environ.get("HEALTHBRIDGE_WORKOUT_REFRESH_SEC", "600"))
 
 
 def utc_now_iso() -> str:
@@ -248,6 +253,7 @@ class HealthBridgeServer(ThreadingHTTPServer):
         weather_client: WeatherClient | None = None,
         bambu_manager: BambuManager | None = None,
         homelab_manager: HomelabManager | None = None,
+        workout_client: WorkoutClient | None = None,
     ) -> None:
         self.db = db
         self.api_token = api_token
@@ -265,6 +271,10 @@ class HealthBridgeServer(ThreadingHTTPServer):
         )
         self.homelab_manager = homelab_manager or HomelabManager(
             config_file=DEFAULT_HOMELAB_FILE,
+        )
+        self.workout_client = workout_client or WorkoutClient(
+            config_file=DEFAULT_WORKOUT_FILE,
+            refresh_seconds=DEFAULT_WORKOUT_REFRESH_SEC,
         )
         super().__init__(server_address, HealthBridgeHandler)
 
@@ -335,9 +345,26 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
                     "weatherConfigured": self.server.weather_client.is_configured(),
                     "printersConfigured": self.server.bambu_manager.is_configured(),
                     "homelabConfigured": self.server.homelab_manager.is_configured(),
+                    "workoutConfigured": self.server.workout_client.is_configured(),
                     "serverTime": utc_now_iso(),
                 },
             )
+            return
+
+        if route == "/api/workout":
+            query = parse_qs(parsed.query)
+            if query.get("demo", ["0"])[0] in ("1", "true", "yes"):
+                self._send_json(HTTPStatus.OK, build_demo_workout())
+                return
+            force = query.get("refresh", ["0"])[0] in ("1", "true", "yes")
+            self._send_json(HTTPStatus.OK, self.server.workout_client.get_workout_data(force_refresh=force))
+            return
+
+        if route == "/api/workout/config":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            self._send_json(HTTPStatus.OK, self.server.workout_client.get_config_redacted())
             return
 
         if route == "/api/homelab":
@@ -347,6 +374,32 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
                 return
             force = query.get("refresh", ["0"])[0] in ("1", "true", "yes")
             self._send_json(HTTPStatus.OK, self.server.homelab_manager.get_homelab_data(force_refresh=force))
+            return
+
+        if route == "/api/workout/config":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            body = self._read_json_object()
+            if body is None:
+                return
+            url = str(body.get("url") or "")
+            raw_name = body.get("sheetName")
+            raw_refresh = body.get("refreshSeconds")
+            try:
+                refresh_val = int(raw_refresh) if raw_refresh is not None else None
+                saved = self.server.workout_client.save_config(
+                    raw_url=url,
+                    sheet_name=str(raw_name) if raw_name is not None else None,
+                    refresh_seconds=refresh_val,
+                )
+            except (ValueError, TypeError) as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Could not save workout config: {exc}"})
+                return
+            self._send_json(HTTPStatus.OK, {"ok": True, **saved})
             return
 
         if route == "/api/homelab/config":
@@ -399,6 +452,14 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
             force = query.get("refresh", ["0"])[0] in ("1", "true", "yes")
             data = self.server.weather_client.get_weather_data(force_refresh=force)
             self._send_json(HTTPStatus.OK, data)
+            return
+
+        if route == "/api/workout/config":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            cleared = self.server.workout_client.clear_config()
+            self._send_json(HTTPStatus.OK, {"ok": True, **cleared})
             return
 
         if route == "/api/weather/location":
@@ -560,6 +621,32 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {"ok": True, "configured": True, "location": location})
             return
 
+        if route == "/api/workout/config":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            body = self._read_json_object()
+            if body is None:
+                return
+            url = str(body.get("url") or "")
+            raw_name = body.get("sheetName")
+            raw_refresh = body.get("refreshSeconds")
+            try:
+                refresh_val = int(raw_refresh) if raw_refresh is not None else None
+                saved = self.server.workout_client.save_config(
+                    raw_url=url,
+                    sheet_name=str(raw_name) if raw_name is not None else None,
+                    refresh_seconds=refresh_val,
+                )
+            except (ValueError, TypeError) as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Could not save workout config: {exc}"})
+                return
+            self._send_json(HTTPStatus.OK, {"ok": True, **saved})
+            return
+
         if route == "/api/homelab/config":
             if not self._is_authorized():
                 self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
@@ -629,6 +716,14 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
         """Handle DELETE routes for `/api/calendar/sources/<id>`, `/api/weather/location`, and `/api/printers/config/<id>`."""
         parsed = urlparse(self.path)
         route = parsed.path.rstrip("/")
+
+        if route == "/api/workout/config":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            cleared = self.server.workout_client.clear_config()
+            self._send_json(HTTPStatus.OK, {"ok": True, **cleared})
+            return
 
         if route == "/api/weather/location":
             if not self._is_authorized():

@@ -7,6 +7,8 @@ import com.example.healthbridge.data.network.CalendarSourcesResult
 import com.example.healthbridge.data.network.PiApiClient
 import com.example.healthbridge.data.network.UploadResult
 import com.example.healthbridge.data.network.WeatherLocationResult
+import com.example.healthbridge.data.network.WorkoutConfigResult
+import com.example.healthbridge.data.network.WorkoutPreviewResult
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -16,6 +18,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -288,5 +291,71 @@ class PiApiClientTest {
 
         assertEquals("POST" to "http://192.168.1.127:8000/api/weather/location", requests[0])
         assertEquals("DELETE" to "http://192.168.1.127:8000/api/weather/location", requests[1])
+    }
+
+    /** Verifies workout spreadsheet URL validation, config save/clear, and live refresh preview calls. */
+    @Test
+    fun workoutConfig_savesRefreshesAndClearsOnPi() = runBlocking {
+        val requests = mutableListOf<Pair<String, String>>()
+        val fakeClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                requests.add(req.method to req.url.toString())
+                val responseJson = when {
+                    req.url.encodedPath == "/api/workout" ->
+                        """{"configured":true,"sheetName":"Compound Progression and Cardio","totalParsedDays":1820,"today":{"date":"2026-12-29","weekdayShort":"Tue","focus":"Lower / Legs","hasWorkout":true,"liftCount":6,"completedLiftCount":3},"nextWorkout":{"date":"2026-12-31","weekdayShort":"Thu","focus":"Pull & Arms","hasWorkout":true,"liftCount":7,"relativeLabel":"In 2 days"}}"""
+                    req.method == "DELETE" ->
+                        """{"ok":true,"configured":false,"sheetName":"Workout Plan","urlSet":false,"urlHost":"","refreshSeconds":600}"""
+                    else ->
+                        """{"ok":true,"configured":true,"sheetName":"Compound Progression and Cardio","urlSet":true,"urlHost":"docs.google.com","refreshSeconds":900}"""
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(responseJson.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val apiClient = PiApiClient(httpClient = fakeClient)
+        assertNull(apiClient.validateWorkoutSheetUrl("https://docs.google.com/spreadsheets/d/1AbCd/edit#gid=0"))
+        assertNotNull(apiClient.validateWorkoutSheetUrl("not-a-url"))
+
+        val saved = apiClient.saveWorkoutConfig(
+            serverUrl = "http://192.168.1.127:8000/api/health",
+            apiToken = "tok",
+            sheetUrl = "https://docs.google.com/spreadsheets/d/1AbCd/edit#gid=0",
+            sheetName = "Compound Progression and Cardio",
+            refreshSeconds = 900
+        )
+        assertTrue(saved is WorkoutConfigResult.Success)
+        val cfg = (saved as WorkoutConfigResult.Success).config
+        assertTrue(cfg.configured)
+        assertEquals("docs.google.com", cfg.urlHost)
+        assertEquals(900, cfg.refreshSeconds)
+
+        val preview = apiClient.fetchWorkoutPreview(
+            serverUrl = "http://192.168.1.127:8000/api/health",
+            apiToken = "tok",
+            forceRefresh = true
+        )
+        assertTrue(preview is WorkoutPreviewResult.Success)
+        val p = (preview as WorkoutPreviewResult.Success).preview
+        assertEquals(1820, p.totalParsedDays)
+        assertEquals("Lower / Legs", p.today?.focus)
+        assertEquals("In 2 days", p.nextWorkout?.relativeLabel)
+
+        val cleared = apiClient.clearWorkoutConfig(
+            serverUrl = "http://192.168.1.127:8000/api/health",
+            apiToken = "tok"
+        )
+        assertTrue(cleared is WorkoutConfigResult.Success)
+        assertFalse((cleared as WorkoutConfigResult.Success).config.configured)
+
+        assertEquals("POST" to "http://192.168.1.127:8000/api/workout/config", requests[0])
+        assertEquals("GET" to "http://192.168.1.127:8000/api/workout?refresh=1", requests[1])
+        assertEquals("DELETE" to "http://192.168.1.127:8000/api/workout/config", requests[2])
     }
 }

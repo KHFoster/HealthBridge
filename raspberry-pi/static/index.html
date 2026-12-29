@@ -1969,6 +1969,481 @@
       text-overflow: ellipsis;
     }
 
+    /* Button 3 (Toggle 2): Upcoming Workout Plan (Today + Next Workout + Week & Big Three) */
+    main.workout-layout {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) 74px;
+      gap: 9px;
+      min-height: 0;
+    }
+
+    .wo-columns {
+      display: grid;
+      grid-template-columns: 1.14fr 0.86fr;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .wo-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .wo-card.today-active {
+      border-color: var(--burgundy-border);
+      background: linear-gradient(180deg, rgba(201, 59, 75, 0.06) 0%, var(--surface) 38%);
+    }
+
+    .wo-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .wo-head-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .wo-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.64rem;
+      font-weight: 800;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .wo-badge.today {
+      background: var(--burgundy-dim);
+      border: 1px solid var(--burgundy-border);
+      color: #f38c97;
+    }
+
+    .wo-badge.next {
+      background: var(--accent-dim);
+      border: 1px solid rgba(200, 176, 151, 0.4);
+      color: var(--accent-strong);
+    }
+
+    .wo-date-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .wo-head-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .wo-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 0.67rem;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .wo-chip.loc {
+      color: var(--accent-strong);
+      border-color: rgba(200, 176, 151, 0.3);
+    }
+
+    .wo-chip.rel {
+      color: var(--text);
+      background: rgba(201, 59, 75, 0.14);
+      border-color: var(--burgundy-border);
+    }
+
+    .wo-chip.prog {
+      font-variant-numeric: tabular-nums;
+      color: #84d9a0;
+      border-color: rgba(132, 217, 160, 0.3);
+      background: rgba(132, 217, 160, 0.08);
+    }
+
+    .wo-cardio-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 9px;
+      background: rgba(200, 176, 151, 0.09);
+      border: 1px solid rgba(200, 176, 151, 0.28);
+      flex-shrink: 0;
+      font-size: 0.78rem;
+    }
+
+    .wo-cardio-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .wo-cardio-tag {
+      font-size: 0.6rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent-strong);
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(200, 176, 151, 0.16);
+      flex-shrink: 0;
+    }
+
+    .wo-cardio-name {
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .wo-cardio-meta {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      color: var(--accent-strong);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .wo-table-head {
+      display: grid;
+      gap: 8px;
+      padding: 0 10px 2px;
+      font-size: 0.62rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .wo-table-head.today-cols,
+    .wo-lift-row.today-cols {
+      grid-template-columns: minmax(0, 1.15fr) 104px minmax(0, 1.05fr);
+    }
+
+    .wo-table-head.next-cols,
+    .wo-lift-row.next-cols {
+      grid-template-columns: minmax(0, 1.25fr) minmax(92px, 0.85fr);
+    }
+
+    .wo-lift-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .wo-lift-list.can-scroll {
+      mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+    }
+
+    .wo-lift-list.can-scroll.scrolled-mid {
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+    }
+
+    .wo-lift-list.can-scroll.scrolled-end {
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 100%);
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 100%);
+    }
+
+    .wo-lift-row {
+      display: grid;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-left: 3px solid rgba(200, 176, 151, 0.35);
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wo-lift-row.done {
+      border-left-color: #6bc98c;
+      background: linear-gradient(90deg, rgba(107, 201, 140, 0.08) 0%, var(--surface-alt) 45%);
+    }
+
+    .wo-lift-row.next-item {
+      border-left-color: var(--burgundy);
+    }
+
+    .wo-lift-name {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .wo-lift-details {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent-strong);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .wo-lift-row.next-cols .wo-lift-details {
+      text-align: right;
+    }
+
+    .wo-lift-vol {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: #a6e3ba;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: right;
+    }
+
+    .wo-lift-vol.pending {
+      color: rgba(166, 156, 149, 0.45);
+      font-weight: 500;
+    }
+
+    .wo-notes {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(201, 59, 75, 0.09);
+      border: 1px dashed var(--burgundy-border);
+      font-size: 0.72rem;
+      color: var(--accent-strong);
+      flex-shrink: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .wo-rest-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 8px;
+      padding: 18px 16px;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      border: 1px dashed var(--border);
+    }
+
+    .wo-rest-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--accent-strong);
+    }
+
+    .wo-rest-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      max-width: 340px;
+    }
+
+    .wo-last-pill {
+      margin-top: 4px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.72rem;
+      color: var(--text);
+    }
+
+    .wo-bottom-strip {
+      display: grid;
+      grid-template-columns: 1.14fr 0.86fr;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .wo-bottom-strip.no-big3 {
+      grid-template-columns: 1fr;
+    }
+
+    .wo-strip-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 7px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .wo-strip-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.62rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+    }
+
+    .wo-week-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wo-day-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 4px 3px;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      min-width: 0;
+    }
+
+    .wo-day-pill.is-today {
+      border-color: var(--burgundy);
+      background: var(--burgundy-dim);
+    }
+
+    .wo-day-pill.is-next {
+      border-color: rgba(200, 176, 151, 0.55);
+      background: rgba(200, 176, 151, 0.1);
+    }
+
+    .wo-day-top {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.66rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .wo-day-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.16);
+      flex-shrink: 0;
+    }
+
+    .wo-day-dot.completed { background: #6bc98c; }
+    .wo-day-dot.in_progress { background: var(--amber); }
+    .wo-day-dot.planned { background: var(--accent); }
+    .wo-day-dot.today-wo { background: var(--burgundy); box-shadow: 0 0 6px rgba(201, 59, 75, 0.65); }
+
+    .wo-day-sub {
+      font-size: 0.58rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .wo-big3-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wo-big3-chip {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 0.7rem;
+      min-width: 0;
+    }
+
+    .wo-big3-lbl {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .wo-big3-val {
+      color: var(--text);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .wo-big3-goal {
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 0.64rem;
+    }
+
+    .wo-big3-track {
+      height: 5px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      overflow: hidden;
+    }
+
+    .wo-big3-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--burgundy), var(--accent-strong));
+      width: 0%;
+      transition: width 0.35s ease;
+    }
+
     /* Allow scrolling gracefully if opened on a very narrow phone screen */
     @media (max-width: 700px) {
       html, body { overflow: auto; }
@@ -1976,7 +2451,10 @@
       main.dashboard { grid-template-rows: auto auto auto; }
       main.calendar-layout,
       main.printers-layout,
-      main.homelab-layout { grid-template-columns: 1fr; }
+      main.homelab-layout,
+      .wo-columns,
+      .wo-bottom-strip { grid-template-columns: 1fr; }
+      main.workout-layout { grid-template-rows: auto auto; }
       .grid-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; }
       .grid-charts, .grid-bottom { grid-template-columns: 1fr; }
       .chart-wrap { height: 160px; }
@@ -1995,6 +2473,11 @@
         </div>
       </div>
       <div class="header-meta">
+        <span class="subview-dots" title="Press Button 3 again for Workout Plan">
+          <span class="subview-dot active"></span>
+          <span class="subview-dot"></span>
+          <span>3</span>
+        </span>
         <span class="pill">
           <span id="statusDot" class="dot"></span>
           <span id="statusText">Checking...</span>
@@ -2122,8 +2605,157 @@
     </main>
 
     <footer>
-      <span id="footerLeft">Auto-refresh every 30s</span>
-      <span id="footerRight">JRP7002 • 1024×600 • Local Pi Server • v0.9.1</span>
+      <span id="footerLeft">Auto-refresh every 30s • Press 3 for Workout</span>
+      <span id="footerRight">JRP7002 • 1024×600 • Local Pi Server • v0.9.2</span>
+    </footer>
+  </div>
+
+  <!-- Button 3 (Toggle 2): Upcoming Workout Plan (Today + Next Workout) -->
+  <div id="viewWorkout" class="screen hidden" aria-label="Workout Plan View">
+    <header>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6.5 6.5v11"></path>
+            <path d="M17.5 6.5v11"></path>
+            <path d="M3 9v6"></path>
+            <path d="M21 9v6"></path>
+            <path d="M6.5 12h11"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>Workout Plan</h1>
+          <p id="woSubtitle">Google Sheets • Today &amp; Next Session</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span class="subview-dots" title="Press Button 3 again for Health Dashboard">
+          <span class="subview-dot"></span>
+          <span class="subview-dot active"></span>
+          <span>3</span>
+        </span>
+        <span class="pill">
+          <span id="woStatusDot" class="dot"></span>
+          <span id="woStatusText">Loading...</span>
+        </span>
+        <span class="pill" id="woSyncPill">Google Sheets</span>
+        <span class="clock"><span id="woClockTime">--:--</span><span class="clock-date" id="woClockDate"></span></span>
+      </div>
+    </header>
+
+    <section id="woEmptyState" class="empty-state hidden">
+      <h2>Connect Your Workout Spreadsheet</h2>
+      <div class="cal-setup-steps">
+        <p>1. In Google Sheets, share with <strong>Anyone with the link can view</strong> or use <strong>File → Share → Publish to web → CSV</strong>.</p>
+        <p>2. POST your link to <code>/api/workout/config</code> (or set <code>HEALTHBRIDGE_WORKOUT_CSV_URL</code> on the Pi).</p>
+        <p>3. Press <strong>D</strong> right now to preview today's workout &amp; next session in demo mode.</p>
+      </div>
+    </section>
+
+    <main id="woMain" class="workout-layout hidden">
+      <div class="wo-columns">
+        <!-- Left column: Today's Workout Plan -->
+        <section id="woTodayCard" class="wo-card">
+          <div class="wo-card-head">
+            <div class="wo-head-left">
+              <span class="wo-badge today">Today</span>
+              <span id="woTodayDate" class="wo-date-title">—</span>
+            </div>
+            <div class="wo-head-right">
+              <span id="woTodayLocation" class="wo-chip loc hidden"></span>
+              <span id="woTodayFocus" class="wo-chip hidden"></span>
+              <span id="woTodayProgress" class="wo-chip prog hidden"></span>
+            </div>
+          </div>
+
+          <div id="woTodayCardio" class="wo-cardio-bar hidden">
+            <div class="wo-cardio-left">
+              <span class="wo-cardio-tag">Cardio</span>
+              <span id="woTodayCardioName" class="wo-cardio-name">—</span>
+            </div>
+            <span id="woTodayCardioMeta" class="wo-cardio-meta"></span>
+          </div>
+
+          <div id="woTodayTableHead" class="wo-table-head today-cols hidden">
+            <span>Lift</span>
+            <span>Target</span>
+            <span style="text-align:right">Volume Complete</span>
+          </div>
+
+          <div id="woTodayList" class="wo-lift-list"></div>
+
+          <div id="woTodayRest" class="wo-rest-box hidden">
+            <div class="wo-rest-title">Rest &amp; Recovery Day</div>
+            <div class="wo-rest-sub">No lifts or cardio scheduled for today on your sheet. Focus on sleep, hydration, and steps.</div>
+            <div id="woLastWorkoutPill" class="wo-last-pill hidden"></div>
+          </div>
+
+          <div id="woTodayNotes" class="wo-notes hidden"></div>
+        </section>
+
+        <!-- Right column: Next Scheduled Workout Preview -->
+        <section id="woNextCard" class="wo-card">
+          <div class="wo-card-head">
+            <div class="wo-head-left">
+              <span class="wo-badge next">Next Up</span>
+              <span id="woNextDate" class="wo-date-title">—</span>
+            </div>
+            <div class="wo-head-right">
+              <span id="woNextRel" class="wo-chip rel hidden"></span>
+              <span id="woNextLocation" class="wo-chip loc hidden"></span>
+            </div>
+          </div>
+
+          <div id="woNextCardio" class="wo-cardio-bar hidden">
+            <div class="wo-cardio-left">
+              <span class="wo-cardio-tag">Cardio</span>
+              <span id="woNextCardioName" class="wo-cardio-name">—</span>
+            </div>
+            <span id="woNextCardioMeta" class="wo-cardio-meta"></span>
+          </div>
+
+          <div id="woNextTableHead" class="wo-table-head next-cols hidden">
+            <span>Lift</span>
+            <span style="text-align:right">Target</span>
+          </div>
+
+          <div id="woNextList" class="wo-lift-list"></div>
+
+          <div id="woNextEmpty" class="wo-rest-box hidden">
+            <div class="wo-rest-title">No Upcoming Workout Scheduled</div>
+            <div class="wo-rest-sub">Add future dates and lifts in your Google Sheet and press R to refresh.</div>
+          </div>
+
+          <div id="woNextNotes" class="wo-notes hidden"></div>
+        </section>
+      </div>
+
+      <!-- Bottom strip: Mon-Sun Week Strip + Big Three Progress -->
+      <div id="woBottomStrip" class="wo-bottom-strip">
+        <section class="wo-strip-card">
+          <div class="wo-strip-label">
+            <span>This Week</span>
+            <span id="woWeekCount">—</span>
+          </div>
+          <div id="woWeekGrid" class="wo-week-grid"></div>
+        </section>
+
+        <section id="woBig3Card" class="wo-strip-card">
+          <div class="wo-strip-label">
+            <span>The Big Three • Current → Goal</span>
+            <span id="woBig3Total">—</span>
+          </div>
+          <div id="woBig3Row" class="wo-big3-row"></div>
+          <div class="wo-big3-track">
+            <div id="woBig3Fill" class="wo-big3-fill"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      <span id="woFooterLeft">Google Sheets • Auto-refresh 10m • Press 3 for Health • D for demo</span>
+      <span id="woFooterRight">JRP7002 • 1024×600 • Workout Plan • v0.9.2</span>
     </footer>
   </div>
 
@@ -2360,10 +2992,11 @@
 
   <script>
     // Pre-1.0 dashboard UI version; cross-checked against /healthz so partial Pi deploys stand out.
-    const DASHBOARD_VERSION = "0.9.1";
+    const DASHBOARD_VERSION = "0.9.2";
 
-    // Poll intervals: 30s Health, 5m Calendar, 15m Weather, 5s Printers, 15s Homelab (only when active).
+    // Poll intervals: 30s Health, 10m Workout, 5m Calendar, 15m Weather, 5s Printers, 15s Homelab (only when active).
     const REFRESH_MS = 30000;
+    const WORKOUT_REFRESH_MS = 600000;
     const CALENDAR_REFRESH_MS = 300000;
     const WEATHER_REFRESH_MS = 900000;
     const PRINTERS_REFRESH_MS = 5000;
@@ -2375,7 +3008,7 @@
     const BUTTON_MAP = {
       1: { action: "toggle_screen", label: "Screen On/Off" },
       2: { action: "view", view: "clock", label: "Clock Face" },
-      3: { action: "view", view: "health", label: "Health Dashboard" },
+      3: { action: "cycle", views: ["health", "workout"], label: "Health / Workout" },
       4: { action: "view", view: "calendar", label: "Calendar" },
       5: { action: "cycle", views: ["printers", "homelab"], label: "Printers / Server" }
     };
@@ -2383,6 +3016,7 @@
     const VIEW_IDS = {
       clock: "viewClock",
       health: "viewHealth",
+      workout: "viewWorkout",
       calendar: "viewCalendar",
       printers: "viewPrinters",
       homelab: "viewHomelab"
@@ -2392,9 +3026,11 @@
     let activeView = "health";
     let screenOff = false;
     let calendarDemoMode = ["1", "true", "yes"].includes((urlParams.get("demo") || "").toLowerCase());
+    let workoutLoadedOnce = false;
     let calendarLoadedOnce = false;
     let printersLoadedOnce = false;
     let homelabLoadedOnce = false;
+    let latestWorkoutData = null;
     let latestCalendarData = null;
     let latestWeatherData = null;
     let latestPrintersData = null;
@@ -2408,6 +3044,10 @@
     let dockerScrollPos = 0;
     let dockerScrollPhase = "pause-top";
     let dockerScrollPauseUntil = 0;
+    const workoutScrollState = {
+      today: { timer: null, pos: 0, phase: "pause-top", pauseUntil: 0 },
+      next: { timer: null, pos: 0, phase: "pause-top", pauseUntil: 0 }
+    };
     let lastPrinterCamTick = 0;
 
     // Color mapping for Health Connect sleep stage enum strings rendered in the stacked bar.
@@ -2449,6 +3089,14 @@
       if (viewName !== "health") {
         updateClock();
       }
+      if (viewName === "workout") {
+        if (!workoutLoadedOnce) {
+          loadWorkout(false);
+        }
+        requestAnimationFrame(() => startWorkoutAutoScroll());
+      } else {
+        stopWorkoutAutoScroll();
+      }
       if (viewName === "calendar") {
         if (!calendarLoadedOnce) {
           loadCalendar(false);
@@ -2474,7 +3122,9 @@
       $("screenOffOverlay").classList.toggle("hidden", !screenOff);
       if (!screenOff) {
         updateClock();
-        if (activeView === "calendar") {
+        if (activeView === "workout") {
+          requestAnimationFrame(() => startWorkoutAutoScroll());
+        } else if (activeView === "calendar") {
           requestAnimationFrame(() => startTodayAutoScroll());
         } else if (activeView === "printers") {
           loadPrinters(true);
@@ -2483,6 +3133,7 @@
           requestAnimationFrame(() => startDockerAutoScroll());
         }
       } else {
+        stopWorkoutAutoScroll();
         stopTodayAutoScroll();
         stopDockerAutoScroll();
       }
@@ -2531,6 +3182,8 @@
 
       $("clockTime").textContent = shortTime;
       $("clockDate").textContent = shortDate;
+      $("woClockTime").textContent = shortTime;
+      $("woClockDate").textContent = shortDate;
       $("calClockTime").textContent = shortTime;
       $("calClockDate").textContent = shortDate;
       $("printersClockTime").textContent = shortTime;
@@ -4345,6 +4998,436 @@
       }
     }
 
+    /** Stop slow auto-scroll timers for Today and Next Workout lift lists when hidden or screen off. */
+    function stopWorkoutAutoScroll() {
+      ["today", "next"].forEach((key) => {
+        const st = workoutScrollState[key];
+        if (st.timer) {
+          clearInterval(st.timer);
+          st.timer = null;
+        }
+      });
+    }
+
+    function startWorkoutListScroll(key, elementId) {
+      const st = workoutScrollState[key];
+      if (st.timer) {
+        clearInterval(st.timer);
+        st.timer = null;
+      }
+      const listEl = $(elementId);
+      if (!listEl) return;
+      listEl.scrollTop = 0;
+      st.pos = 0;
+      listEl.classList.remove("can-scroll", "scrolled-mid", "scrolled-end");
+
+      if (activeView !== "workout" || screenOff) return;
+      const maxScroll = listEl.scrollHeight - listEl.clientHeight;
+      if (maxScroll <= 2) return;
+
+      listEl.classList.add("can-scroll");
+      st.phase = "pause-top";
+      st.pauseUntil = Date.now() + 3500;
+
+      st.timer = setInterval(() => {
+        if (activeView !== "workout" || screenOff) {
+          stopWorkoutAutoScroll();
+          return;
+        }
+        const limit = listEl.scrollHeight - listEl.clientHeight;
+        if (limit <= 2) {
+          listEl.scrollTop = 0;
+          listEl.classList.remove("can-scroll", "scrolled-mid", "scrolled-end");
+          clearInterval(st.timer);
+          st.timer = null;
+          return;
+        }
+        const now = Date.now();
+        if (st.phase === "pause-top") {
+          if (now >= st.pauseUntil) st.phase = "down";
+        } else if (st.phase === "down") {
+          st.pos = Math.min(limit, st.pos + 0.55);
+          listEl.scrollTop = st.pos;
+          if (st.pos >= limit - 0.5) {
+            st.pos = limit;
+            listEl.scrollTop = limit;
+            st.phase = "pause-bottom";
+            st.pauseUntil = now + 3500;
+          }
+        } else if (st.phase === "pause-bottom") {
+          if (now >= st.pauseUntil) st.phase = "up";
+        } else if (st.phase === "up") {
+          st.pos = Math.max(0, st.pos - 1.8);
+          listEl.scrollTop = st.pos;
+          if (st.pos <= 0.5) {
+            st.pos = 0;
+            listEl.scrollTop = 0;
+            st.phase = "pause-top";
+            st.pauseUntil = now + 3500;
+          }
+        }
+        const atTop = listEl.scrollTop <= 2;
+        const atEnd = listEl.scrollTop >= limit - 2;
+        listEl.classList.toggle("scrolled-mid", !atTop && !atEnd);
+        listEl.classList.toggle("scrolled-end", atEnd && !atTop);
+      }, 40);
+    }
+
+    function startWorkoutAutoScroll() {
+      startWorkoutListScroll("today", "woTodayList");
+      startWorkoutListScroll("next", "woNextList");
+    }
+
+    function setWorkoutStatus(state, text) {
+      $("woStatusDot").className = "dot " + state;
+      $("woStatusText").textContent = text;
+    }
+
+    function fmtIsoDateFriendly(isoStr) {
+      if (!isoStr) return "—";
+      const parts = String(isoStr).split("-").map(Number);
+      if (parts.length !== 3 || parts.some(Number.isNaN)) return isoStr;
+      const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+      return dt.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+    }
+
+    function fmtWeightVal(val) {
+      if (val == null || !Number.isFinite(Number(val))) return "—";
+      const n = Number(val);
+      return Number.isInteger(n) ? String(n) : n.toFixed(1);
+    }
+
+    function renderWorkoutCardio(cardioList, barId, nameId, metaId) {
+      const bar = $(barId);
+      if (!Array.isArray(cardioList) || cardioList.length === 0) {
+        bar.classList.add("hidden");
+        return;
+      }
+      const first = cardioList[0];
+      const names = cardioList.map((c) => c.exercise || "Cardio").join(" + ");
+      const metaParts = [];
+      if (first.time) metaParts.push(first.time);
+      if (first.cals) metaParts.push(`${first.cals} cal`);
+      $(nameId).textContent = names;
+      $(metaId).textContent = metaParts.join(" • ");
+      bar.classList.remove("hidden");
+    }
+
+    function renderWorkout(data) {
+      const subtitle = data.sheetName ? `${data.sheetName} • Today & Next Session` : "Google Sheets • Today & Next Session";
+      $("woSubtitle").textContent = subtitle;
+
+      if (!data.configured) {
+        setWorkoutStatus("stale", "Setup Needed");
+        $("woSyncPill").textContent = "Not Configured";
+        $("woEmptyState").classList.remove("hidden");
+        $("woMain").classList.add("hidden");
+        stopWorkoutAutoScroll();
+        return;
+      }
+
+      $("woEmptyState").classList.add("hidden");
+      $("woMain").classList.remove("hidden");
+
+      if (data.error && !data.demo) {
+        setWorkoutStatus("error", "Sync Error");
+      } else if (data.demo) {
+        setWorkoutStatus("stale", "Demo Mode");
+      } else {
+        setWorkoutStatus("live", "Synced");
+      }
+
+      $("woSyncPill").textContent = data.demo
+        ? "Demo Sheet"
+        : (data.totalParsedDays ? `${fmtNum(data.totalParsedDays)} days` : "Google Sheets");
+
+      // --- Left column: Today's Plan ---
+      const today = data.today || {};
+      const hasToday = Boolean(today.hasWorkout);
+      $("woTodayCard").classList.toggle("today-active", hasToday);
+      $("woTodayDate").textContent = fmtIsoDateFriendly(today.date || data.todayDate);
+
+      const todayLoc = $("woTodayLocation");
+      if (today.location) {
+        todayLoc.textContent = today.location;
+        todayLoc.classList.remove("hidden");
+      } else {
+        todayLoc.classList.add("hidden");
+      }
+
+      const todayFocus = $("woTodayFocus");
+      if (hasToday && today.focus) {
+        todayFocus.textContent = today.focus;
+        todayFocus.classList.remove("hidden");
+      } else {
+        todayFocus.classList.add("hidden");
+      }
+
+      const todayProg = $("woTodayProgress");
+      if (hasToday && today.liftCount > 0) {
+        todayProg.textContent = `${today.completedLiftCount || 0}/${today.liftCount}`;
+        todayProg.classList.remove("hidden");
+      } else {
+        todayProg.classList.add("hidden");
+      }
+
+      renderWorkoutCardio(today.cardio, "woTodayCardio", "woTodayCardioName", "woTodayCardioMeta");
+
+      const todayListEl = $("woTodayList");
+      todayListEl.innerHTML = "";
+      const todayLifts = Array.isArray(today.lifts) ? today.lifts : [];
+      if (todayLifts.length > 0) {
+        $("woTodayTableHead").classList.remove("hidden");
+        todayListEl.classList.remove("hidden");
+        $("woTodayRest").classList.add("hidden");
+
+        todayLifts.forEach((lift) => {
+          const row = document.createElement("div");
+          row.className = "wo-lift-row today-cols" + (lift.completed ? " done" : "");
+
+          const name = document.createElement("div");
+          name.className = "wo-lift-name";
+          name.textContent = lift.name || "Exercise";
+
+          const details = document.createElement("div");
+          details.className = "wo-lift-details";
+          details.textContent = lift.details || "—";
+
+          const vol = document.createElement("div");
+          vol.className = "wo-lift-vol" + (lift.volumeComplete ? "" : " pending");
+          vol.textContent = lift.volumeComplete || "Planned";
+
+          row.appendChild(name);
+          row.appendChild(details);
+          row.appendChild(vol);
+          todayListEl.appendChild(row);
+        });
+      } else if (hasToday && Array.isArray(today.cardio) && today.cardio.length > 0) {
+        $("woTodayTableHead").classList.add("hidden");
+        todayListEl.classList.add("hidden");
+        $("woTodayRest").classList.remove("hidden");
+        $("woTodayRest").querySelector(".wo-rest-title").textContent = "Cardio Session";
+        $("woTodayRest").querySelector(".wo-rest-sub").textContent = "Cardio-focused training day — no barbell or accessory lifts scheduled.";
+        $("woLastWorkoutPill").classList.add("hidden");
+      } else {
+        $("woTodayTableHead").classList.add("hidden");
+        todayListEl.classList.add("hidden");
+        $("woTodayRest").classList.remove("hidden");
+        $("woTodayRest").querySelector(".wo-rest-title").textContent = "Rest & Recovery Day";
+        $("woTodayRest").querySelector(".wo-rest-sub").textContent = "No lifts or cardio scheduled for today on your sheet. Focus on sleep, hydration, and steps.";
+        const lastPill = $("woLastWorkoutPill");
+        if (data.lastWorkout) {
+          const lw = data.lastWorkout;
+          const locTxt = lw.location ? ` @ ${lw.location}` : "";
+          lastPill.textContent = `Last session: ${lw.weekdayShort} • ${lw.focus}${locTxt} (${lw.liftCount} lifts)`;
+          lastPill.classList.remove("hidden");
+        } else {
+          lastPill.classList.add("hidden");
+        }
+      }
+
+      const todayNotes = $("woTodayNotes");
+      if (Array.isArray(today.notes) && today.notes.length > 0) {
+        todayNotes.textContent = `Note: ${today.notes.join(" • ")}`;
+        todayNotes.classList.remove("hidden");
+      } else {
+        todayNotes.classList.add("hidden");
+      }
+
+      // --- Right column: Next Workout Preview ---
+      const next = data.nextWorkout;
+      const nextListEl = $("woNextList");
+      nextListEl.innerHTML = "";
+      if (next) {
+        $("woNextDate").textContent = fmtIsoDateFriendly(next.date);
+        const relEl = $("woNextRel");
+        if (next.relativeLabel) {
+          relEl.textContent = next.relativeLabel;
+          relEl.classList.remove("hidden");
+        } else {
+          relEl.classList.add("hidden");
+        }
+        const nextLoc = $("woNextLocation");
+        if (next.location) {
+          nextLoc.textContent = next.location;
+          nextLoc.classList.remove("hidden");
+        } else {
+          nextLoc.classList.add("hidden");
+        }
+
+        renderWorkoutCardio(next.cardio, "woNextCardio", "woNextCardioName", "woNextCardioMeta");
+
+        const nextLifts = Array.isArray(next.lifts) ? next.lifts : [];
+        if (nextLifts.length > 0) {
+          $("woNextTableHead").classList.remove("hidden");
+          nextListEl.classList.remove("hidden");
+          $("woNextEmpty").classList.add("hidden");
+
+          nextLifts.forEach((lift) => {
+            const row = document.createElement("div");
+            row.className = "wo-lift-row next-cols next-item";
+
+            const name = document.createElement("div");
+            name.className = "wo-lift-name";
+            name.textContent = lift.name || "Exercise";
+
+            const details = document.createElement("div");
+            details.className = "wo-lift-details";
+            details.textContent = lift.details || "—";
+
+            row.appendChild(name);
+            row.appendChild(details);
+            nextListEl.appendChild(row);
+          });
+        } else {
+          $("woNextTableHead").classList.add("hidden");
+          nextListEl.classList.add("hidden");
+          $("woNextEmpty").classList.remove("hidden");
+          $("woNextEmpty").querySelector(".wo-rest-title").textContent = "Cardio Scheduled";
+          $("woNextEmpty").querySelector(".wo-rest-sub").textContent = "Next session is cardio only — no lifts listed.";
+        }
+
+        const nextNotes = $("woNextNotes");
+        if (Array.isArray(next.notes) && next.notes.length > 0) {
+          nextNotes.textContent = `Note: ${next.notes.join(" • ")}`;
+          nextNotes.classList.remove("hidden");
+        } else {
+          nextNotes.classList.add("hidden");
+        }
+      } else {
+        $("woNextDate").textContent = "None Planned";
+        $("woNextRel").classList.add("hidden");
+        $("woNextLocation").classList.add("hidden");
+        $("woNextCardio").classList.add("hidden");
+        $("woNextTableHead").classList.add("hidden");
+        nextListEl.classList.add("hidden");
+        $("woNextEmpty").classList.remove("hidden");
+        $("woNextEmpty").querySelector(".wo-rest-title").textContent = "No Upcoming Workout Scheduled";
+        $("woNextEmpty").querySelector(".wo-rest-sub").textContent = "Add future dates and lifts in your Google Sheet and press R to refresh.";
+        $("woNextNotes").classList.add("hidden");
+      }
+
+      // --- Bottom Strip: This Week (Mon-Sun) ---
+      const weekDays = Array.isArray(data.weekDays) ? data.weekDays : [];
+      const activeDaysCount = weekDays.filter((d) => d.hasWorkout).length;
+      $("woWeekCount").textContent = `${activeDaysCount} training day${activeDaysCount === 1 ? "" : "s"}`;
+      const weekGrid = $("woWeekGrid");
+      weekGrid.innerHTML = "";
+      weekDays.forEach((day) => {
+        const pill = document.createElement("div");
+        pill.className = "wo-day-pill"
+          + (day.isToday ? " is-today" : "")
+          + (!day.isToday && day.isNext ? " is-next" : "");
+
+        const top = document.createElement("div");
+        top.className = "wo-day-top";
+        const dot = document.createElement("span");
+        let dotCls = "wo-day-dot";
+        if (day.isToday && day.hasWorkout) {
+          dotCls += " today-wo";
+        } else if (day.hasWorkout) {
+          dotCls += " " + (day.status || "planned");
+        }
+        dot.className = dotCls;
+        const lbl = document.createElement("span");
+        lbl.textContent = `${day.weekdayShort} ${day.dayNum}`;
+        top.appendChild(dot);
+        top.appendChild(lbl);
+
+        const sub = document.createElement("div");
+        sub.className = "wo-day-sub";
+        if (!day.hasWorkout) {
+          sub.textContent = "Rest";
+        } else if (day.status === "completed") {
+          sub.textContent = "Done";
+        } else if (day.isToday) {
+          sub.textContent = day.liftCount ? `${day.liftCount} lifts` : "Cardio";
+        } else if (day.isNext) {
+          sub.textContent = "Next";
+        } else {
+          sub.textContent = day.liftCount ? `${day.liftCount} lifts` : "Cardio";
+        }
+
+        pill.appendChild(top);
+        pill.appendChild(sub);
+        weekGrid.appendChild(pill);
+      });
+
+      // --- Bottom Strip: Big Three Current -> Goal ---
+      const b3 = data.bigThree;
+      const strip = $("woBottomStrip");
+      const b3Card = $("woBig3Card");
+      if (b3 && Array.isArray(b3.lifts) && b3.lifts.length > 0) {
+        strip.classList.remove("no-big3");
+        b3Card.classList.remove("hidden");
+
+        const curTot = b3.currentTotal;
+        const goalTot = b3.goalTotal;
+        let pct = 0;
+        if (curTot != null && goalTot != null && goalTot > 0) {
+          pct = Math.max(0, Math.min(100, (curTot / goalTot) * 100));
+          $("woBig3Total").textContent = `${fmtWeightVal(curTot)} / ${fmtWeightVal(goalTot)} lbs (${pct.toFixed(1)}%)`;
+        } else {
+          $("woBig3Total").textContent = curTot != null ? `${fmtWeightVal(curTot)} lbs` : "—";
+        }
+        $("woBig3Fill").style.width = `${pct.toFixed(1)}%`;
+
+        const b3Row = $("woBig3Row");
+        b3Row.innerHTML = "";
+        b3.lifts.forEach((item) => {
+          const chip = document.createElement("div");
+          chip.className = "wo-big3-chip";
+
+          const l = document.createElement("span");
+          l.className = "wo-big3-lbl";
+          l.textContent = item.label;
+
+          const v = document.createElement("span");
+          v.className = "wo-big3-val";
+          v.textContent = fmtWeightVal(item.current);
+          if (item.goal != null) {
+            const g = document.createElement("span");
+            g.className = "wo-big3-goal";
+            g.textContent = `/${fmtWeightVal(item.goal)}`;
+            v.appendChild(g);
+          }
+
+          chip.appendChild(l);
+          chip.appendChild(v);
+          b3Row.appendChild(chip);
+        });
+      } else {
+        strip.classList.add("no-big3");
+        b3Card.classList.add("hidden");
+      }
+
+      $("woFooterLeft").textContent = data.demo
+        ? "Demo Mode • Press 3 for Health • D for live"
+        : data.error
+          ? `Sheet error: ${data.error} • Press R to retry`
+          : `Updated ${new Date().toLocaleTimeString()} • Auto-refresh 10m • Press 3 for Health`;
+
+      requestAnimationFrame(() => startWorkoutAutoScroll());
+    }
+
+    /** Fetch Today + Next Workout data from `/api/workout`. */
+    async function loadWorkout(forceRefresh = false) {
+      try {
+        const qs = [];
+        if (calendarDemoMode) qs.push("demo=1");
+        if (forceRefresh) qs.push("refresh=1");
+        const url = "/api/workout" + (qs.length ? `?${qs.join("&")}` : "");
+        const res = await fetch(url, { cache: "no-store" });
+        const data = await res.json();
+        workoutLoadedOnce = true;
+        latestWorkoutData = data;
+        renderWorkout(data);
+      } catch (err) {
+        setWorkoutStatus("error", "Offline");
+        $("woFooterLeft").textContent = `Server unreachable: ${err.message}`;
+      }
+    }
+
     /** Fetch `/healthz` to stamp version labels and flag UI/server version mismatches on partial deploys. */
     async function loadVersionBadge() {
       let label = `v${DASHBOARD_VERSION}`;
@@ -4358,6 +5441,7 @@
         // Keep static UI version label if offline
       }
       $("footerRight").textContent = `JRP7002 • 1024×600 • Local Pi Server • ${label}`;
+      $("woFooterRight").textContent = `JRP7002 • 1024×600 • Workout Plan • ${label}`;
       $("calFooterRight").textContent = `JRP7002 • 1024×600 • Calendar & Forecast • ${label}`;
       $("printersFooterRight").textContent = `JRP7002 • 1024×600 • Bambu X1C LAN • ${label}`;
       $("hlFooterRight").textContent = `JRP7002 • 1024×600 • Homelab & Network • ${label}`;
@@ -4376,15 +5460,17 @@
       if (e.key === "r" || e.key === "R") {
         loadVersionBadge();
         loadDashboard();
+        loadWorkout(true);
         loadCalendar(true);
         loadWeather(true);
         if (activeView === "printers") loadPrinters(true);
         if (activeView === "homelab") loadHomelab(true);
         return;
       }
-      if ((e.key === "d" || e.key === "D") && ["calendar", "clock", "printers", "homelab"].includes(activeView) && !screenOff) {
+      if ((e.key === "d" || e.key === "D") && ["workout", "calendar", "clock", "printers", "homelab"].includes(activeView) && !screenOff) {
         calendarDemoMode = !calendarDemoMode;
         showToast(calendarDemoMode ? "Demo Mode ON" : "Live Mode");
+        if (activeView === "workout" || workoutLoadedOnce) loadWorkout(true);
         loadCalendar(true);
         loadWeather(true);
         if (activeView === "printers" || printersLoadedOnce) loadPrinters(true);
@@ -4392,7 +5478,7 @@
       }
     });
 
-    // Optional URL query override for direct local previewing: ?view=clock | ?view=health | ?view=calendar | ?view=printers | ?view=homelab | ?view=off
+    // Optional URL query override for direct local previewing: ?view=clock | ?view=health | ?view=workout | ?view=calendar | ?view=printers | ?view=homelab | ?view=off
     const initialView = (urlParams.get("view") || "").toLowerCase();
     if (initialView === "off") {
       setView("health");
@@ -4403,8 +5489,8 @@
       setView("health");
     }
 
-    // Kick off 1s clock updates (skipped while screen is off), 30s health, 5m calendar, 15m weather,
-    // 5s printers (only when visible), and 15s homelab (only when visible).
+    // Kick off 1s clock updates (skipped while screen is off), 30s health, 10m workout (when visible),
+    // 5m calendar, 15m weather, 5s printers (only when visible), and 15s homelab (only when visible).
     updateClock();
     setInterval(() => {
       if (!screenOff) updateClock();
@@ -4412,6 +5498,11 @@
     loadVersionBadge();
     loadDashboard();
     setInterval(loadDashboard, REFRESH_MS);
+    setInterval(() => {
+      if (activeView === "workout" && !screenOff) {
+        loadWorkout(false);
+      }
+    }, WORKOUT_REFRESH_MS);
     loadCalendar(false);
     setInterval(() => loadCalendar(false), CALENDAR_REFRESH_MS);
     loadWeather(false);
