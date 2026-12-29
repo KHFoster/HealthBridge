@@ -376,32 +376,6 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, self.server.homelab_manager.get_homelab_data(force_refresh=force))
             return
 
-        if route == "/api/workout/config":
-            if not self._is_authorized():
-                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
-                return
-            body = self._read_json_object()
-            if body is None:
-                return
-            url = str(body.get("url") or "")
-            raw_name = body.get("sheetName")
-            raw_refresh = body.get("refreshSeconds")
-            try:
-                refresh_val = int(raw_refresh) if raw_refresh is not None else None
-                saved = self.server.workout_client.save_config(
-                    raw_url=url,
-                    sheet_name=str(raw_name) if raw_name is not None else None,
-                    refresh_seconds=refresh_val,
-                )
-            except (ValueError, TypeError) as exc:
-                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
-                return
-            except OSError as exc:
-                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Could not save workout config: {exc}"})
-                return
-            self._send_json(HTTPStatus.OK, {"ok": True, **saved})
-            return
-
         if route == "/api/homelab/config":
             if not self._is_authorized():
                 self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
@@ -452,14 +426,6 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
             force = query.get("refresh", ["0"])[0] in ("1", "true", "yes")
             data = self.server.weather_client.get_weather_data(force_refresh=force)
             self._send_json(HTTPStatus.OK, data)
-            return
-
-        if route == "/api/workout/config":
-            if not self._is_authorized():
-                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
-                return
-            cleared = self.server.workout_client.clear_config()
-            self._send_json(HTTPStatus.OK, {"ok": True, **cleared})
             return
 
         if route == "/api/weather/location":
