@@ -26,13 +26,14 @@ from urllib.parse import parse_qs, urlparse
 
 from bambu_client import BambuManager, build_demo_printers
 from calendar_ics import CalendarClient, build_demo_calendar
+from homelab_client import HomelabManager, build_demo_homelab
 from weather_client import WeatherClient, build_demo_weather
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
 # Semantic pre-1.0 release identifier surfaced on /healthz and verified by the dashboard UI.
-APP_VERSION = "0.9.0"
+APP_VERSION = "0.9.1"
 
 # Runtime configuration loaded from environment variables (see healthbridge.service).
 DEFAULT_HOST = os.environ.get("HEALTHBRIDGE_HOST", "0.0.0.0")
@@ -51,6 +52,9 @@ DEFAULT_WEATHER_LOCATION_FILE = Path(
 DEFAULT_WEATHER_REFRESH_SEC = int(os.environ.get("HEALTHBRIDGE_WEATHER_REFRESH_SEC", "900"))
 DEFAULT_PRINTERS_FILE = Path(
     os.environ.get("HEALTHBRIDGE_PRINTERS_FILE", str(BASE_DIR / "bambu_printers.json"))
+)
+DEFAULT_HOMELAB_FILE = Path(
+    os.environ.get("HEALTHBRIDGE_HOMELAB_FILE", str(BASE_DIR / "homelab_config.json"))
 )
 
 
@@ -243,6 +247,7 @@ class HealthBridgeServer(ThreadingHTTPServer):
         calendar_client: CalendarClient | None = None,
         weather_client: WeatherClient | None = None,
         bambu_manager: BambuManager | None = None,
+        homelab_manager: HomelabManager | None = None,
     ) -> None:
         self.db = db
         self.api_token = api_token
@@ -257,6 +262,9 @@ class HealthBridgeServer(ThreadingHTTPServer):
         )
         self.bambu_manager = bambu_manager or BambuManager(
             config_file=DEFAULT_PRINTERS_FILE,
+        )
+        self.homelab_manager = homelab_manager or HomelabManager(
+            config_file=DEFAULT_HOMELAB_FILE,
         )
         super().__init__(server_address, HealthBridgeHandler)
 
@@ -326,9 +334,26 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
                     "calendarConfigured": self.server.calendar_client.is_configured(),
                     "weatherConfigured": self.server.weather_client.is_configured(),
                     "printersConfigured": self.server.bambu_manager.is_configured(),
+                    "homelabConfigured": self.server.homelab_manager.is_configured(),
                     "serverTime": utc_now_iso(),
                 },
             )
+            return
+
+        if route == "/api/homelab":
+            query = parse_qs(parsed.query)
+            if query.get("demo", ["0"])[0] in ("1", "true", "yes"):
+                self._send_json(HTTPStatus.OK, build_demo_homelab())
+                return
+            force = query.get("refresh", ["0"])[0] in ("1", "true", "yes")
+            self._send_json(HTTPStatus.OK, self.server.homelab_manager.get_homelab_data(force_refresh=force))
+            return
+
+        if route == "/api/homelab/config":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            self._send_json(HTTPStatus.OK, self.server.homelab_manager.get_config_redacted())
             return
 
         if route == "/api/printers":
@@ -535,6 +560,24 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {"ok": True, "configured": True, "location": location})
             return
 
+        if route == "/api/homelab/config":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            body = self._read_json_object()
+            if body is None:
+                return
+            try:
+                saved = self.server.homelab_manager.save_config(body)
+            except ValueError as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Could not save homelab config: {exc}"})
+                return
+            self._send_json(HTTPStatus.OK, {"ok": True, **saved})
+            return
+
         if route == "/api/printers/config":
             if not self._is_authorized():
                 self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
@@ -660,6 +703,7 @@ def main() -> None:
     try:
         server.serve_forever()
     finally:
+        server.homelab_manager.close()
         server.bambu_manager.close()
         server.server_close()
         db.close()

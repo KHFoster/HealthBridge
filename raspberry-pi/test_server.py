@@ -20,6 +20,7 @@ from bambu_client import (
     normalize_bambu_state,
 )
 from calendar_ics import CalendarClient, parse_ics_to_window
+from homelab_client import HomelabManager, parse_pihole_v6_summary, parse_ping_latency_ms
 from server import APP_VERSION, HealthBridgeServer, HealthDatabase
 from weather_client import WeatherClient, parse_open_meteo_forecast
 
@@ -44,6 +45,10 @@ class HealthBridgeServerTest(unittest.TestCase):
             config_file=Path(self._tmp.name) / "bambu_printers.json",
             start_workers=False,
         )
+        self.homelab_manager = HomelabManager(
+            config_file=Path(self._tmp.name) / "homelab_config.json",
+            start_prober=False,
+        )
         self.server = HealthBridgeServer(
             ("127.0.0.1", 0),
             db=self.db,
@@ -51,6 +56,7 @@ class HealthBridgeServerTest(unittest.TestCase):
             calendar_client=self.calendar_client,
             weather_client=self.weather_client,
             bambu_manager=self.bambu_manager,
+            homelab_manager=self.homelab_manager,
         )
         port = self.server.server_address[1]
         self.base_url = f"http://127.0.0.1:{port}"
@@ -59,6 +65,7 @@ class HealthBridgeServerTest(unittest.TestCase):
 
     def tearDown(self) -> None:
         """Shut down the test HTTP server, close SQLite, and delete the temp directory."""
+        self.server.homelab_manager.close()
         self.server.bambu_manager.close()
         self.server.shutdown()
         self.server.server_close()
@@ -596,6 +603,59 @@ class BambuClientTest(HealthBridgeServerTest):
             removed = json.loads(resp.read().decode("utf-8"))
             self.assertTrue(removed["ok"])
             self.assertEqual(len(removed["printers"]), 0)
+
+    def test_homelab_parsers_and_config_api(self) -> None:
+        """Verify Linux/Windows ping parsing, Pi-hole v6 summary normalization, and `/api/homelab` CRUD."""
+        self.assertEqual(parse_ping_latency_ms("64 bytes from 192.168.1.1: icmp_seq=1 ttl=64 time=1.42 ms"), 1.4)
+        self.assertEqual(parse_ping_latency_ms("Reply from 1.1.1.1: bytes=32 time=11ms TTL=56"), 11.0)
+        self.assertEqual(parse_ping_latency_ms("Reply from 192.168.1.1: bytes=32 time<1ms TTL=64"), 1.0)
+
+        pihole = parse_pihole_v6_summary(
+            {
+                "queries": {"total": 10000, "blocked": 2750, "percent_blocked": 27.54},
+                "clients": {"active": 18, "total": 25},
+                "gravity": {"domains_being_blocked": 152000},
+                "blocking": True,
+            }
+        )
+        self.assertEqual(pihole["queriesTotal"], 10000)
+        self.assertEqual(pihole["percentBlocked"], 27.5)
+        self.assertEqual(pihole["activeClients"], 18)
+        self.assertTrue(pihole["blockingEnabled"])
+
+        with urlopen(f"{self.base_url}/api/homelab?demo=1") as resp:
+            demo = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(demo["configured"])
+            self.assertEqual(demo["server"]["docker"]["running"], 8)
+            self.assertEqual(len(demo["hosts"]), 5)
+
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(f"{self.base_url}/api/homelab/config")
+        self.assertEqual(ctx.exception.code, 401)
+
+        save_req = Request(
+            f"{self.base_url}/api/homelab/config",
+            data=json.dumps(
+                {
+                    "serverName": "Ubuntu Homelab",
+                    "agentUrl": "http://192.168.1.50:8787",
+                    "piholeUrl": "http://192.168.1.50",
+                    "piholePassword": "super-secret-app-password",
+                    "hosts": [
+                        {"name": "Gateway", "address": "192.168.1.254", "role": "LAN"},
+                        {"name": "Cloudflare", "address": "1.1.1.1", "role": "WAN"},
+                    ],
+                }
+            ).encode("utf-8"),
+            method="POST",
+            headers={"Authorization": "Bearer secret-token", "Content-Type": "application/json"},
+        )
+        with urlopen(save_req) as resp:
+            saved = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(saved["ok"])
+            self.assertTrue(saved["piholePasswordSet"])
+            self.assertNotIn("piholePassword", saved)
+            self.assertEqual(len(saved["hosts"]), 2)
 
 
 if __name__ == "__main__":

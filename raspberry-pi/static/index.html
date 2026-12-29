@@ -1567,13 +1567,416 @@
       flex-shrink: 0;
     }
 
+    /* Sub-view cycling indicator pill (shown on buttons with 2+ views like Button 5) */
+    .subview-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.66rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .subview-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .subview-dot.active {
+      background: var(--burgundy);
+      box-shadow: 0 0 6px rgba(201, 59, 75, 0.6);
+    }
+
+    /* Button 5 (Toggle 2): Home Server, Docker, LAN Latency & Pi-hole v6 View */
+    main.homelab-layout {
+      display: grid;
+      grid-template-columns: 510px minmax(0, 1fr);
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .hl-col {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .hl-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .hl-card.grow {
+      flex: 1;
+    }
+
+    .hl-perf-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hl-perf-tile {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .hl-perf-lbl {
+      font-size: 0.6rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .hl-perf-val {
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .hl-perf-sub {
+      font-size: 0.63rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hl-bar-track {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      margin-top: 1px;
+    }
+
+    .hl-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    .hl-bar-fill.warn {
+      background: #e09f3e;
+    }
+
+    .hl-bar-fill.crit {
+      background: var(--burgundy);
+    }
+
+    .hl-docker-list {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .hl-docker-list.can-scroll {
+      padding-bottom: 10px;
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+    }
+
+    .hl-docker-list.can-scroll.scrolled-mid {
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 88%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 88%, transparent 100%);
+    }
+
+    .hl-docker-list.can-scroll.scrolled-end {
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 100%);
+    }
+
+    .hl-docker-row {
+      display: grid;
+      grid-template-columns: 10px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .hl-docker-row.down {
+      border-color: var(--burgundy-border);
+      background: rgba(201, 59, 75, 0.1);
+    }
+
+    .hl-status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #52c484;
+      box-shadow: 0 0 7px rgba(82, 196, 132, 0.45);
+    }
+
+    .hl-status-dot.warn {
+      background: var(--accent);
+      box-shadow: 0 0 7px rgba(200, 176, 151, 0.45);
+    }
+
+    .hl-status-dot.down {
+      background: var(--burgundy);
+      box-shadow: 0 0 7px rgba(201, 59, 75, 0.55);
+    }
+
+    .hl-docker-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .hl-docker-name {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.15;
+    }
+
+    .hl-docker-img {
+      font-size: 0.65rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.15;
+    }
+
+    .hl-docker-status {
+      font-size: 0.69rem;
+      font-weight: 600;
+      color: var(--accent-strong);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .hl-docker-row.down .hl-docker-status {
+      color: #f4b7be;
+    }
+
+    /* LAN & WAN Host Uptime & Latency rows */
+    .hl-host-list {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .hl-host-row {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 10px minmax(0, 1fr) 74px 86px;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 10px;
+      border-radius: 9px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      min-height: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hl-host-row.down {
+      border-color: var(--burgundy-border);
+      background: rgba(201, 59, 75, 0.12);
+    }
+
+    .hl-host-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      gap: 1px;
+    }
+
+    .hl-host-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .hl-host-name {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hl-role-tag {
+      font-size: 0.56rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(200, 176, 151, 0.14);
+      color: var(--accent-strong);
+      flex-shrink: 0;
+    }
+
+    .hl-role-tag.wan {
+      background: var(--burgundy-dim);
+      color: #f4b7be;
+    }
+
+    .hl-host-ip {
+      font-size: 0.67rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .hl-spark {
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      gap: 2px;
+      height: 18px;
+    }
+
+    .hl-spark-bar {
+      width: 3.5px;
+      height: 16px;
+      border-radius: 2px;
+      background: rgba(82, 196, 132, 0.78);
+    }
+
+    .hl-spark-bar.down {
+      height: 8px;
+      background: var(--burgundy);
+    }
+
+    .hl-spark-bar.empty {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .hl-host-metrics {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.15;
+    }
+
+    .hl-host-ms {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .hl-host-ms span {
+      font-size: 0.66rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .hl-host-up {
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: #8fd9ae;
+      white-space: nowrap;
+    }
+
+    .hl-host-up.warn {
+      color: var(--accent-strong);
+    }
+
+    .hl-host-up.down {
+      color: #f4b7be;
+    }
+
+    /* Compact Pi-hole v6 strip at bottom right */
+    .hl-pihole-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hl-ph-tile {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .hl-ph-lbl {
+      font-size: 0.6rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .hl-ph-val {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.15;
+    }
+
+    .hl-ph-val.accent {
+      color: var(--accent-strong);
+    }
+
+    .hl-ph-sub {
+      font-size: 0.64rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     /* Allow scrolling gracefully if opened on a very narrow phone screen */
     @media (max-width: 700px) {
       html, body { overflow: auto; }
       .screen { height: auto; min-height: 100vh; grid-template-rows: auto auto auto; }
       main.dashboard { grid-template-rows: auto auto auto; }
       main.calendar-layout,
-      main.printers-layout { grid-template-columns: 1fr; }
+      main.printers-layout,
+      main.homelab-layout { grid-template-columns: 1fr; }
       .grid-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; }
       .grid-charts, .grid-bottom { grid-template-columns: 1fr; }
       .chart-wrap { height: 160px; }
@@ -1720,7 +2123,7 @@
 
     <footer>
       <span id="footerLeft">Auto-refresh every 30s</span>
-      <span id="footerRight">JRP7002 • 1024×600 • Local Pi Server • v0.9.0</span>
+      <span id="footerRight">JRP7002 • 1024×600 • Local Pi Server • v0.9.1</span>
     </footer>
   </div>
 
@@ -1833,6 +2236,11 @@
         </div>
       </div>
       <div class="header-meta">
+        <span class="subview-dots" title="Press Button 5 again for Home Server">
+          <span class="subview-dot active"></span>
+          <span class="subview-dot"></span>
+          <span>5</span>
+        </span>
         <span class="pill">
           <span id="printersStatusDot" class="dot"></span>
           <span id="printersStatusText">Loading...</span>
@@ -1854,8 +2262,93 @@
     <main id="printersMain" class="printers-layout hidden"></main>
 
     <footer>
-      <span id="printersFooterLeft">Live LAN MQTT • Snapshot every 10s • Press D for demo</span>
-      <span id="printersFooterRight">JRP7002 • 1024×600 • Bambu X1C LAN • v0.9.0</span>
+      <span id="printersFooterLeft">Live LAN MQTT • Snapshot every 10s • Press 5 for Server • D for demo</span>
+      <span id="printersFooterRight">JRP7002 • 1024×600 • Bambu X1C LAN • v0.9.1</span>
+    </footer>
+  </div>
+
+  <!-- Button 5 (Toggle 2): Home Server, Docker, LAN Latency & Pi-hole v6 View -->
+  <div id="viewHomelab" class="screen hidden" aria-label="Home Server and Network View">
+    <header>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2.5" y="3" width="19" height="7" rx="2"></rect>
+            <rect x="2.5" y="14" width="19" height="7" rx="2"></rect>
+            <line x1="6.5" y1="6.5" x2="6.51" y2="6.5"></line>
+            <line x1="6.5" y1="17.5" x2="6.51" y2="17.5"></line>
+          </svg>
+        </div>
+        <div>
+          <h1>Home Server &amp; Network</h1>
+          <p id="hlSubtitle">Ubuntu Server • Docker • Pi-hole v6</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span class="subview-dots" title="Press Button 5 again for 3D Printers">
+          <span class="subview-dot"></span>
+          <span class="subview-dot active"></span>
+          <span>5</span>
+        </span>
+        <span class="pill">
+          <span id="hlStatusDot" class="dot"></span>
+          <span id="hlStatusText">Loading...</span>
+        </span>
+        <span class="pill" id="hlSyncPill">LAN Probe</span>
+        <span class="clock"><span id="hlClockTime">--:--</span><span class="clock-date" id="hlClockDate"></span></span>
+      </div>
+    </header>
+
+    <section id="hlEmptyState" class="empty-state hidden">
+      <h2>Connect Your Ubuntu Home Server &amp; Pi-hole</h2>
+      <div class="cal-setup-steps">
+        <p>1. POST your Ubuntu server, Pi-hole v6 URL/App Password, and LAN hosts to <code>/api/homelab/config</code> (saved to gitignored <code>homelab_config.json</code>).</p>
+        <p>2. Run <code>python3 homelab_agent.py</code> on your Ubuntu server to expose read-only CPU, RAM, Disk, Temp, and <code>docker ps</code> container status.</p>
+        <p>3. Press <strong>D</strong> right now to preview Ubuntu Server, Homarr Docker containers, LAN latency, and Pi-hole v6.4.3 in demo mode.</p>
+      </div>
+    </section>
+
+    <main id="hlMain" class="homelab-layout hidden">
+      <div class="hl-col">
+        <section class="hl-card">
+          <div class="card-label">
+            <span id="hlServerTitle">Ubuntu Home Server</span>
+            <span id="hlServerMeta">—</span>
+          </div>
+          <div id="hlPerfGrid" class="hl-perf-grid"></div>
+        </section>
+
+        <section class="hl-card grow">
+          <div class="card-label">
+            <span>Docker Containers</span>
+            <span id="hlDockerCount">—</span>
+          </div>
+          <div id="hlDockerList" class="hl-docker-list"></div>
+        </section>
+      </div>
+
+      <div class="hl-col">
+        <section class="hl-card grow">
+          <div class="card-label">
+            <span>LAN &amp; WAN Uptime &amp; Latency</span>
+            <span id="hlHostsSummary">—</span>
+          </div>
+          <div id="hlHostList" class="hl-host-list"></div>
+        </section>
+
+        <section class="hl-card">
+          <div class="card-label">
+            <span id="hlPiholeTitle">Pi-hole v6</span>
+            <span id="hlPiholeState">—</span>
+          </div>
+          <div id="hlPiholeGrid" class="hl-pihole-grid"></div>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      <span id="hlFooterLeft">Live LAN Probe • Press 5 for Printers • D for demo</span>
+      <span id="hlFooterRight">JRP7002 • 1024×600 • Homelab &amp; Network • v0.9.1</span>
     </footer>
   </div>
 
@@ -1867,29 +2360,32 @@
 
   <script>
     // Pre-1.0 dashboard UI version; cross-checked against /healthz so partial Pi deploys stand out.
-    const DASHBOARD_VERSION = "0.9.0";
+    const DASHBOARD_VERSION = "0.9.1";
 
-    // Poll intervals: 30s Health, 5m Calendar, 15m Weather, 5s Printers (only when view 5 is active).
+    // Poll intervals: 30s Health, 5m Calendar, 15m Weather, 5s Printers, 15s Homelab (only when active).
     const REFRESH_MS = 30000;
     const CALENDAR_REFRESH_MS = 300000;
     const WEATHER_REFRESH_MS = 900000;
     const PRINTERS_REFRESH_MS = 5000;
     const PRINTER_CAM_REFRESH_MS = 10000;
+    const HOMELAB_REFRESH_MS = 15000;
 
     // Physical switch / keyboard button assignments (1-5).
+    // Buttons with `action: "cycle"` rotate through their sub-views on repeated presses.
     const BUTTON_MAP = {
       1: { action: "toggle_screen", label: "Screen On/Off" },
       2: { action: "view", view: "clock", label: "Clock Face" },
       3: { action: "view", view: "health", label: "Health Dashboard" },
       4: { action: "view", view: "calendar", label: "Calendar" },
-      5: { action: "view", view: "printers", label: "3D Printers" }
+      5: { action: "cycle", views: ["printers", "homelab"], label: "Printers / Server" }
     };
 
     const VIEW_IDS = {
       clock: "viewClock",
       health: "viewHealth",
       calendar: "viewCalendar",
-      printers: "viewPrinters"
+      printers: "viewPrinters",
+      homelab: "viewHomelab"
     };
 
     const urlParams = new URLSearchParams(window.location.search);
@@ -1898,14 +2394,20 @@
     let calendarDemoMode = ["1", "true", "yes"].includes((urlParams.get("demo") || "").toLowerCase());
     let calendarLoadedOnce = false;
     let printersLoadedOnce = false;
+    let homelabLoadedOnce = false;
     let latestCalendarData = null;
     let latestWeatherData = null;
     let latestPrintersData = null;
+    let latestHomelabData = null;
     let toastTimer = null;
     let todayScrollTimer = null;
     let todayScrollPos = 0;
     let todayScrollPhase = "pause-top";
     let todayScrollPauseUntil = 0;
+    let dockerScrollTimer = null;
+    let dockerScrollPos = 0;
+    let dockerScrollPhase = "pause-top";
+    let dockerScrollPauseUntil = 0;
     let lastPrinterCamTick = 0;
 
     // Color mapping for Health Connect sleep stage enum strings rendered in the stacked bar.
@@ -1934,7 +2436,7 @@
       }, 1600);
     }
 
-    /** Switch the visible dashboard view ("health" | "clock" | "calendar" | "printers") and wake screen if off. */
+    /** Switch the visible dashboard view and wake screen if off. */
     function setView(viewName) {
       if (!VIEW_IDS[viewName]) return;
       activeView = viewName;
@@ -1944,7 +2446,7 @@
       if (screenOff) {
         setScreenOff(false);
       }
-      if (viewName === "clock" || viewName === "calendar" || viewName === "printers") {
+      if (viewName !== "health") {
         updateClock();
       }
       if (viewName === "calendar") {
@@ -1958,6 +2460,12 @@
       if (viewName === "printers") {
         loadPrinters(true);
       }
+      if (viewName === "homelab") {
+        loadHomelab(false);
+        requestAnimationFrame(() => startDockerAutoScroll());
+      } else {
+        stopDockerAutoScroll();
+      }
     }
 
     /** Toggle or explicitly set the pure-black screen-off overlay (Button 1). */
@@ -1970,9 +2478,13 @@
           requestAnimationFrame(() => startTodayAutoScroll());
         } else if (activeView === "printers") {
           loadPrinters(true);
+        } else if (activeView === "homelab") {
+          loadHomelab(false);
+          requestAnimationFrame(() => startDockerAutoScroll());
         }
       } else {
         stopTodayAutoScroll();
+        stopDockerAutoScroll();
       }
     }
 
@@ -1987,6 +2499,16 @@
       }
       if (binding.action === "view") {
         setView(binding.view);
+        return;
+      }
+      if (binding.action === "cycle" && Array.isArray(binding.views) && binding.views.length > 0) {
+        if (screenOff) {
+          setView(binding.views[0]);
+          return;
+        }
+        const curIdx = binding.views.indexOf(activeView);
+        const nextView = curIdx === -1 ? binding.views[0] : binding.views[(curIdx + 1) % binding.views.length];
+        setView(nextView);
         return;
       }
       if (!screenOff) {
@@ -2013,6 +2535,8 @@
       $("calClockDate").textContent = shortDate;
       $("printersClockTime").textContent = shortTime;
       $("printersClockDate").textContent = shortDate;
+      $("hlClockTime").textContent = shortTime;
+      $("hlClockDate").textContent = shortDate;
 
       const rawHours = now.getHours();
       const hours12 = rawHours % 12 || 12;
@@ -3417,6 +3941,410 @@
       }
     }
 
+    /** Format uptime seconds into a compact human string ("14d 6h" or "4h 12m"). */
+    function fmtUptime(sec) {
+      if (sec == null || !Number.isFinite(Number(sec))) return "—";
+      const totalMin = Math.max(0, Math.floor(Number(sec) / 60));
+      const days = Math.floor(totalMin / 1440);
+      const hrs = Math.floor((totalMin % 1440) / 60);
+      const mins = totalMin % 60;
+      if (days > 0) return `${days}d ${hrs}h`;
+      if (hrs > 0) return `${hrs}h ${mins}m`;
+      return `${mins}m`;
+    }
+
+    /** Stop the Docker container list slow auto-scroll loop when idle or hidden. */
+    function stopDockerAutoScroll() {
+      if (dockerScrollTimer) {
+        clearInterval(dockerScrollTimer);
+        dockerScrollTimer = null;
+      }
+    }
+
+    /** Slowly auto-scroll the Docker container list if there are more containers than fit in the card. */
+    function startDockerAutoScroll() {
+      stopDockerAutoScroll();
+      const listEl = $("hlDockerList");
+      if (!listEl) return;
+
+      listEl.scrollTop = 0;
+      dockerScrollPos = 0;
+      listEl.classList.remove("can-scroll", "scrolled-mid", "scrolled-end");
+
+      if (activeView !== "homelab" || screenOff) return;
+      const maxScroll = listEl.scrollHeight - listEl.clientHeight;
+      if (maxScroll <= 2) return;
+
+      listEl.classList.add("can-scroll");
+      dockerScrollPhase = "pause-top";
+      dockerScrollPauseUntil = Date.now() + 3500;
+
+      dockerScrollTimer = setInterval(() => {
+        if (activeView !== "homelab" || screenOff) {
+          stopDockerAutoScroll();
+          return;
+        }
+        const limit = listEl.scrollHeight - listEl.clientHeight;
+        if (limit <= 2) {
+          listEl.scrollTop = 0;
+          listEl.classList.remove("can-scroll", "scrolled-mid", "scrolled-end");
+          stopDockerAutoScroll();
+          return;
+        }
+        const now = Date.now();
+        if (dockerScrollPhase === "pause-top") {
+          if (now >= dockerScrollPauseUntil) dockerScrollPhase = "down";
+        } else if (dockerScrollPhase === "down") {
+          dockerScrollPos = Math.min(limit, dockerScrollPos + 0.65);
+          listEl.scrollTop = dockerScrollPos;
+          if (dockerScrollPos >= limit - 0.5) {
+            dockerScrollPos = limit;
+            listEl.scrollTop = limit;
+            dockerScrollPhase = "pause-bottom";
+            dockerScrollPauseUntil = now + 3500;
+          }
+        } else if (dockerScrollPhase === "pause-bottom") {
+          if (now >= dockerScrollPauseUntil) dockerScrollPhase = "up";
+        } else if (dockerScrollPhase === "up") {
+          dockerScrollPos = Math.max(0, dockerScrollPos - 2.0);
+          listEl.scrollTop = dockerScrollPos;
+          if (dockerScrollPos <= 0.5) {
+            dockerScrollPos = 0;
+            listEl.scrollTop = 0;
+            dockerScrollPhase = "pause-top";
+            dockerScrollPauseUntil = now + 3500;
+          }
+        }
+        const atTop = listEl.scrollTop <= 2;
+        const atEnd = listEl.scrollTop >= limit - 2;
+        listEl.classList.toggle("scrolled-mid", !atTop && !atEnd);
+        listEl.classList.toggle("scrolled-end", atEnd && !atTop);
+      }, 40);
+    }
+
+    /** Update the Homelab header status pill dot color and label. */
+    function setHomelabStatus(state, text) {
+      $("hlStatusDot").className = "dot " + state;
+      $("hlStatusText").textContent = text;
+    }
+
+    /** Render Ubuntu server performance, Docker containers, LAN host latency/uptime, and Pi-hole v6. */
+    function renderHomelab(data) {
+      if (!data || !data.configured) {
+        $("hlEmptyState").classList.remove("hidden");
+        $("hlMain").classList.add("hidden");
+        setHomelabStatus("stale", "Setup Needed");
+        $("hlSyncPill").textContent = "Not Configured";
+        $("hlSubtitle").textContent = "Configure homelab_config.json or press D for demo";
+        stopDockerAutoScroll();
+        return;
+      }
+
+      $("hlEmptyState").classList.add("hidden");
+      $("hlMain").classList.remove("hidden");
+
+      const srv = data.server || {};
+      const host = srv.host || {};
+      const docker = srv.docker || {};
+      const ph = data.pihole || {};
+      const hosts = Array.isArray(data.hosts) ? data.hosts : [];
+
+      const onlineHosts = hosts.filter((h) => h.online === true).length;
+      const offlineHosts = hosts.filter((h) => h.online === false).length;
+      const downContainers = Array.isArray(docker.containers)
+        ? docker.containers.filter((c) => c.state !== "running").length
+        : 0;
+
+      if (data.demo) {
+        setHomelabStatus("stale", "Demo Mode");
+        $("hlSyncPill").textContent = "Sample Data";
+        $("hlSubtitle").textContent = "Ubuntu Server • Docker • Pi-hole v6.4.3 • Demo (press D for live)";
+      } else if (offlineHosts > 0 || downContainers > 0 || (srv.configured && !srv.online)) {
+        const issues = offlineHosts + downContainers + (srv.configured && !srv.online ? 1 : 0);
+        setHomelabStatus("error", `${issues} ${issues === 1 ? "Issue" : "Issues"}`);
+        $("hlSyncPill").textContent = data.lastUpdateAt ? `Updated ${fmtRelative(data.lastUpdateAt)}` : "LAN Probe";
+        $("hlSubtitle").textContent = `${srv.name || "Ubuntu Server"} • Pi-hole ${ph.version || "v6"}`;
+      } else {
+        setHomelabStatus("live", "All Healthy");
+        $("hlSyncPill").textContent = data.lastUpdateAt ? `Updated ${fmtRelative(data.lastUpdateAt)}` : "LAN Probe";
+        $("hlSubtitle").textContent = `${srv.name || "Ubuntu Server"} • Pi-hole ${ph.version || "v6"}`;
+      }
+
+      // 1. Ubuntu Server Performance strip
+      $("hlServerTitle").textContent = srv.name || "Ubuntu Home Server";
+      const srvMetaParts = [];
+      if (host.uptimeSec != null) srvMetaParts.push(`Up ${fmtUptime(host.uptimeSec)}`);
+      if (host.load1m != null) srvMetaParts.push(`Load ${Number(host.load1m).toFixed(2)}`);
+      $("hlServerMeta").textContent = srv.configured
+        ? (srv.online ? (srvMetaParts.join(" • ") || "Online") : (srv.error || "Agent Offline"))
+        : "Agent Not Configured";
+
+      const perfGrid = $("hlPerfGrid");
+      perfGrid.innerHTML = "";
+      const addPerfTile = (label, value, sub, pct) => {
+        const tile = document.createElement("div");
+        tile.className = "hl-perf-tile";
+        const l = document.createElement("div");
+        l.className = "hl-perf-lbl";
+        l.textContent = label;
+        const v = document.createElement("div");
+        v.className = "hl-perf-val";
+        v.textContent = value;
+        const s = document.createElement("div");
+        s.className = "hl-perf-sub";
+        s.textContent = sub;
+        tile.appendChild(l);
+        tile.appendChild(v);
+        tile.appendChild(s);
+        if (pct != null && Number.isFinite(pct)) {
+          const track = document.createElement("div");
+          track.className = "hl-bar-track";
+          const fill = document.createElement("div");
+          fill.className = "hl-bar-fill" + (pct >= 90 ? " crit" : pct >= 75 ? " warn" : "");
+          fill.style.width = `${Math.max(3, Math.min(100, pct))}%`;
+          track.appendChild(fill);
+          tile.appendChild(track);
+        }
+        perfGrid.appendChild(tile);
+      };
+
+      addPerfTile(
+        "CPU",
+        host.cpuPct != null ? `${Math.round(host.cpuPct)}%` : "—",
+        host.load1m != null ? `Load ${Number(host.load1m).toFixed(2)}` : "Host CPU",
+        host.cpuPct
+      );
+      addPerfTile(
+        "RAM",
+        host.memPct != null ? `${Math.round(host.memPct)}%` : "—",
+        host.memUsedGb != null && host.memTotalGb != null ? `${host.memUsedGb} / ${host.memTotalGb} GB` : "Memory",
+        host.memPct
+      );
+      addPerfTile(
+        "Disk",
+        host.diskPct != null ? `${Math.round(host.diskPct)}%` : "—",
+        host.diskUsedGb != null && host.diskTotalGb != null ? `${Math.round(host.diskUsedGb)} / ${Math.round(host.diskTotalGb)} GB` : "Storage",
+        host.diskPct
+      );
+      addPerfTile(
+        "Temp",
+        host.tempC != null ? `${Math.round(host.tempC)}°C` : "—",
+        host.tempC != null ? (host.tempC >= 75 ? "Warm" : "Nominal") : "Package",
+        host.tempC != null ? Math.min(100, (host.tempC / 95) * 100) : null
+      );
+
+      // 2. Docker Containers list
+      const containers = Array.isArray(docker.containers) ? docker.containers : [];
+      $("hlDockerCount").textContent = docker.total != null
+        ? `${docker.running ?? 0} / ${docker.total} Running`
+        : (srv.configured ? (docker.error || "No Data") : "Install homelab_agent.py");
+
+      const dList = $("hlDockerList");
+      dList.innerHTML = "";
+      if (containers.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "cal-free-state";
+        const h = document.createElement("strong");
+        h.textContent = srv.configured ? (docker.error || "No containers found") : "Ubuntu Agent Optional";
+        const sub = document.createElement("span");
+        sub.textContent = srv.configured
+          ? "Check Docker socket access on your Ubuntu server."
+          : "Run homelab_agent.py on Ubuntu to list Homarr & Docker containers.";
+        empty.appendChild(h);
+        empty.appendChild(sub);
+        dList.appendChild(empty);
+      } else {
+        containers.forEach((c) => {
+          const isRunning = c.state === "running";
+          const isUnhealthy = c.health === "unhealthy";
+          const row = document.createElement("div");
+          row.className = "hl-docker-row" + (!isRunning || isUnhealthy ? " down" : "");
+
+          const dot = document.createElement("span");
+          dot.className = "hl-status-dot" + (!isRunning || isUnhealthy ? " down" : "");
+
+          const meta = document.createElement("div");
+          meta.className = "hl-docker-meta";
+          const name = document.createElement("div");
+          name.className = "hl-docker-name";
+          name.textContent = c.name || c.id;
+          const img = document.createElement("div");
+          img.className = "hl-docker-img";
+          img.textContent = c.image || "";
+          meta.appendChild(name);
+          meta.appendChild(img);
+
+          const st = document.createElement("span");
+          st.className = "hl-docker-status";
+          st.textContent = c.status || c.state;
+
+          row.appendChild(dot);
+          row.appendChild(meta);
+          row.appendChild(st);
+          dList.appendChild(row);
+        });
+      }
+
+      // 3. LAN & WAN Host Uptime & Latency
+      $("hlHostsSummary").textContent = hosts.length > 0
+        ? `${onlineHosts} / ${hosts.length} Online`
+        : "No Hosts Configured";
+
+      const hList = $("hlHostList");
+      hList.innerHTML = "";
+      if (hosts.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "cal-free-state";
+        const h = document.createElement("strong");
+        h.textContent = "No LAN hosts configured";
+        const sub = document.createElement("span");
+        sub.textContent = "Add your router, Ubuntu server, printers, and 1.1.1.1 in homelab_config.json.";
+        empty.appendChild(h);
+        empty.appendChild(sub);
+        hList.appendChild(empty);
+      } else {
+        hosts.slice(0, 6).forEach((h) => {
+          const isDown = h.online === false;
+          const isPending = h.online == null;
+          const row = document.createElement("div");
+          row.className = "hl-host-row" + (isDown ? " down" : "");
+
+          const dot = document.createElement("span");
+          dot.className = "hl-status-dot" + (isDown ? " down" : isPending ? " warn" : "");
+
+          const info = document.createElement("div");
+          info.className = "hl-host-info";
+          const top = document.createElement("div");
+          top.className = "hl-host-top";
+          const nm = document.createElement("span");
+          nm.className = "hl-host-name";
+          nm.textContent = h.name || h.address;
+          const role = document.createElement("span");
+          role.className = "hl-role-tag" + ((h.role || "").toUpperCase() === "WAN" ? " wan" : "");
+          role.textContent = (h.role || "LAN").toUpperCase();
+          top.appendChild(nm);
+          top.appendChild(role);
+
+          const ip = document.createElement("div");
+          ip.className = "hl-host-ip";
+          ip.textContent = h.address;
+          info.appendChild(top);
+          info.appendChild(ip);
+
+          // 14-tick rolling uptime bar
+          const spark = document.createElement("div");
+          spark.className = "hl-spark";
+          const hist = Array.isArray(h.history) ? h.history.slice(-14) : [];
+          const pad = Math.max(0, 14 - hist.length);
+          for (let i = 0; i < pad; i++) {
+            const b = document.createElement("span");
+            b.className = "hl-spark-bar empty";
+            spark.appendChild(b);
+          }
+          hist.forEach((ok) => {
+            const b = document.createElement("span");
+            b.className = "hl-spark-bar" + (ok ? "" : " down");
+            spark.appendChild(b);
+          });
+
+          const metrics = document.createElement("div");
+          metrics.className = "hl-host-metrics";
+          const ms = document.createElement("div");
+          ms.className = "hl-host-ms";
+          if (isDown) {
+            ms.textContent = "OFFLINE";
+          } else if (h.latencyMs != null) {
+            ms.innerHTML = `${Number(h.latencyMs).toFixed(1)} <span>ms</span>`;
+          } else {
+            ms.textContent = "—";
+          }
+          const up = document.createElement("div");
+          const upPct = h.uptimePct;
+          up.className = "hl-host-up" + (
+            isDown ? " down" : (upPct != null && upPct < 98 ? " warn" : "")
+          );
+          up.textContent = upPct != null ? `${Number(upPct).toFixed(1)}% up` : "Probing...";
+          metrics.appendChild(ms);
+          metrics.appendChild(up);
+
+          row.appendChild(dot);
+          row.appendChild(info);
+          row.appendChild(spark);
+          row.appendChild(metrics);
+          hList.appendChild(row);
+        });
+      }
+
+      // 4. Compact Pi-hole v6 strip
+      $("hlPiholeTitle").textContent = `Pi-hole ${ph.version || "v6"}`;
+      $("hlPiholeState").textContent = !ph.configured
+        ? "Not Configured"
+        : !ph.online
+          ? (ph.error || "Offline")
+          : (ph.blockingEnabled ? "Blocking Active" : "Blocking Paused");
+
+      const phGrid = $("hlPiholeGrid");
+      phGrid.innerHTML = "";
+      const addPhTile = (label, value, sub, accent = false) => {
+        const tile = document.createElement("div");
+        tile.className = "hl-ph-tile";
+        const l = document.createElement("div");
+        l.className = "hl-ph-lbl";
+        l.textContent = label;
+        const v = document.createElement("div");
+        v.className = "hl-ph-val" + (accent ? " accent" : "");
+        v.textContent = value;
+        const s = document.createElement("div");
+        s.className = "hl-ph-sub";
+        s.textContent = sub;
+        tile.appendChild(l);
+        tile.appendChild(v);
+        tile.appendChild(s);
+        phGrid.appendChild(tile);
+      };
+
+      addPhTile(
+        "Queries (24h)",
+        ph.queriesTotal != null ? fmtNum(ph.queriesTotal) : "—",
+        ph.domainsBlocked != null ? `${fmtNum(ph.domainsBlocked)} blocklist` : "DNS traffic"
+      );
+      addPhTile(
+        "Blocked",
+        ph.percentBlocked != null ? `${Number(ph.percentBlocked).toFixed(1)}%` : "—",
+        ph.queriesBlocked != null ? `${fmtNum(ph.queriesBlocked)} queries` : "Ad / tracker filter",
+        true
+      );
+      addPhTile(
+        "Clients",
+        ph.activeClients != null ? fmtNum(ph.activeClients) : "—",
+        ph.blockingEnabled === false ? "Paused" : "Active on LAN"
+      );
+
+      $("hlFooterLeft").textContent = data.demo
+        ? "Demo Mode • Press 5 for 3D Printers • D for live"
+        : `Updated ${new Date().toLocaleTimeString()} • Auto-refresh 15s • Press 5 for Printers`;
+
+      requestAnimationFrame(() => startDockerAutoScroll());
+    }
+
+    /** Fetch combined Ubuntu Server, Docker, Pi-hole v6, and LAN ping stats from `/api/homelab`. */
+    async function loadHomelab(forceRefresh = false) {
+      try {
+        const qs = [];
+        if (calendarDemoMode) qs.push("demo=1");
+        if (forceRefresh) qs.push("refresh=1");
+        const url = "/api/homelab" + (qs.length ? `?${qs.join("&")}` : "");
+        const res = await fetch(url, { cache: "no-store" });
+        const data = await res.json();
+        homelabLoadedOnce = true;
+        latestHomelabData = data;
+        renderHomelab(data);
+      } catch (err) {
+        setHomelabStatus("error", "Offline");
+        $("hlFooterLeft").textContent = `Server unreachable: ${err.message}`;
+      }
+    }
+
     /** Fetch `/healthz` to stamp version labels and flag UI/server version mismatches on partial deploys. */
     async function loadVersionBadge() {
       let label = `v${DASHBOARD_VERSION}`;
@@ -3432,6 +4360,7 @@
       $("footerRight").textContent = `JRP7002 • 1024×600 • Local Pi Server • ${label}`;
       $("calFooterRight").textContent = `JRP7002 • 1024×600 • Calendar & Forecast • ${label}`;
       $("printersFooterRight").textContent = `JRP7002 • 1024×600 • Bambu X1C LAN • ${label}`;
+      $("hlFooterRight").textContent = `JRP7002 • 1024×600 • Homelab & Network • ${label}`;
       const clockVer = $("clockVersion");
       if (clockVer) clockVer.textContent = label;
     }
@@ -3450,18 +4379,20 @@
         loadCalendar(true);
         loadWeather(true);
         if (activeView === "printers") loadPrinters(true);
+        if (activeView === "homelab") loadHomelab(true);
         return;
       }
-      if ((e.key === "d" || e.key === "D") && (activeView === "calendar" || activeView === "clock" || activeView === "printers") && !screenOff) {
+      if ((e.key === "d" || e.key === "D") && ["calendar", "clock", "printers", "homelab"].includes(activeView) && !screenOff) {
         calendarDemoMode = !calendarDemoMode;
         showToast(calendarDemoMode ? "Demo Mode ON" : "Live Mode");
         loadCalendar(true);
         loadWeather(true);
         if (activeView === "printers" || printersLoadedOnce) loadPrinters(true);
+        if (activeView === "homelab" || homelabLoadedOnce) loadHomelab(true);
       }
     });
 
-    // Optional URL query override for direct local previewing: ?view=clock | ?view=health | ?view=calendar | ?view=printers | ?view=off
+    // Optional URL query override for direct local previewing: ?view=clock | ?view=health | ?view=calendar | ?view=printers | ?view=homelab | ?view=off
     const initialView = (urlParams.get("view") || "").toLowerCase();
     if (initialView === "off") {
       setView("health");
@@ -3472,7 +4403,8 @@
       setView("health");
     }
 
-    // Kick off 1s clock updates (skipped while screen is off), 30s health, 5m calendar, 15m weather, and 5s printers (only when visible).
+    // Kick off 1s clock updates (skipped while screen is off), 30s health, 5m calendar, 15m weather,
+    // 5s printers (only when visible), and 15s homelab (only when visible).
     updateClock();
     setInterval(() => {
       if (!screenOff) updateClock();
@@ -3489,6 +4421,11 @@
         loadPrinters(false);
       }
     }, PRINTERS_REFRESH_MS);
+    setInterval(() => {
+      if (activeView === "homelab" && !screenOff) {
+        loadHomelab(false);
+      }
+    }, HOMELAB_REFRESH_MS);
   </script>
 </body>
 </html>
