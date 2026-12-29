@@ -6,6 +6,7 @@ import com.example.healthbridge.data.model.StepsEntry
 import com.example.healthbridge.data.network.CalendarSourcesResult
 import com.example.healthbridge.data.network.PiApiClient
 import com.example.healthbridge.data.network.UploadResult
+import com.example.healthbridge.data.network.WeatherLocationResult
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -244,5 +245,48 @@ class PiApiClientTest {
 
         assertEquals("POST" to "http://192.168.1.127:8000/api/calendar/sources", requests[0])
         assertEquals("DELETE" to "http://192.168.1.127:8000/api/calendar/sources/abc123def456", requests[1])
+    }
+
+    /** Verifies weather location save and clear HTTP calls against `/api/weather/location`. */
+    @Test
+    fun weatherLocation_savesAndClearsOnPi() = runBlocking {
+        val requests = mutableListOf<Pair<String, String>>()
+        val fakeClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                requests.add(req.method to req.url.toString())
+                val responseJson = if (req.method == "DELETE") {
+                    """{"ok":true,"configured":false,"location":null}"""
+                } else {
+                    """{"ok":true,"configured":true,"location":{"name":"Columbus, OH","latitude":39.9612,"longitude":-82.9988}}"""
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(responseJson.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val apiClient = PiApiClient(httpClient = fakeClient)
+        val saved = apiClient.saveWeatherLocation(
+            serverUrl = "http://192.168.1.127:8000/api/health",
+            apiToken = "tok",
+            query = "Columbus, OH"
+        )
+        assertTrue(saved is WeatherLocationResult.Success)
+        assertEquals("Columbus, OH", (saved as WeatherLocationResult.Success).location?.name)
+
+        val cleared = apiClient.clearWeatherLocation(
+            serverUrl = "http://192.168.1.127:8000/api/health",
+            apiToken = "tok"
+        )
+        assertTrue(cleared is WeatherLocationResult.Success)
+        assertNull((cleared as WeatherLocationResult.Success).location)
+
+        assertEquals("POST" to "http://192.168.1.127:8000/api/weather/location", requests[0])
+        assertEquals("DELETE" to "http://192.168.1.127:8000/api/weather/location", requests[1])
     }
 }

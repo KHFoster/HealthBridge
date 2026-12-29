@@ -9,8 +9,10 @@ import com.example.healthbridge.data.health.PermissionStatus
 import com.example.healthbridge.data.model.CalendarSource
 import com.example.healthbridge.data.model.HealthSummary
 import com.example.healthbridge.data.model.MetricCategory
+import com.example.healthbridge.data.model.WeatherLocation
 import com.example.healthbridge.data.network.CalendarSourcesResult
 import com.example.healthbridge.data.network.UploadResult
+import com.example.healthbridge.data.network.WeatherLocationResult
 import com.example.healthbridge.data.preferences.SyncSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +37,15 @@ data class CalendarControlState(
     val hasLoaded: Boolean = false
 )
 
+/** State for the Weather Location card in Settings controlling the Pi Clock & Calendar forecast. */
+data class WeatherLocationState(
+    val location: WeatherLocation? = null,
+    val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
+    val errorMessage: String? = null,
+    val hasLoaded: Boolean = false
+)
+
 /**
  * Single immutable UI state rendered by [HealthBridgeScreen].
  */
@@ -54,6 +65,7 @@ data class HealthBridgeUiState(
     val isSyncing: Boolean = false,
     val connectionTest: ConnectionTestState = ConnectionTestState(),
     val calendarControl: CalendarControlState = CalendarControlState(),
+    val weatherControl: WeatherLocationState = WeatherLocationState(),
     val statusBanner: String? = null
 )
 
@@ -425,6 +437,158 @@ class HealthBridgeViewModel(
                         it.copy(
                             calendarControl = it.calendarControl.copy(
                                 deletingId = null,
+                                errorMessage = result.message
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** Fetches the saved weather forecast location from the Raspberry Pi. */
+    fun loadWeatherLocation() {
+        val currentSettings = _uiState.value.settings
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    weatherControl = it.weatherControl.copy(
+                        isLoading = true,
+                        errorMessage = null
+                    )
+                )
+            }
+            when (
+                val result = container.piApiClient.fetchWeatherLocation(
+                    serverUrl = currentSettings.serverUrl,
+                    apiToken = currentSettings.apiToken
+                )
+            ) {
+                is WeatherLocationResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            weatherControl = it.weatherControl.copy(
+                                location = result.location,
+                                isLoading = false,
+                                errorMessage = null,
+                                hasLoaded = true
+                            )
+                        )
+                    }
+                }
+                is WeatherLocationResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            weatherControl = it.weatherControl.copy(
+                                isLoading = false,
+                                errorMessage = result.message,
+                                hasLoaded = true
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** Geocodes and saves a weather forecast location on the Raspberry Pi. */
+    fun saveWeatherLocation(query: String, onSuccess: () -> Unit = {}) {
+        val cleaned = query.trim()
+        if (cleaned.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    weatherControl = it.weatherControl.copy(
+                        errorMessage = "Enter a city, state, or ZIP code."
+                    )
+                )
+            }
+            return
+        }
+        val currentSettings = _uiState.value.settings
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    weatherControl = it.weatherControl.copy(
+                        isSaving = true,
+                        errorMessage = null
+                    )
+                )
+            }
+            when (
+                val result = container.piApiClient.saveWeatherLocation(
+                    serverUrl = currentSettings.serverUrl,
+                    apiToken = currentSettings.apiToken,
+                    query = cleaned
+                )
+            ) {
+                is WeatherLocationResult.Success -> {
+                    container.piApiClient.refreshPiWeather(
+                        serverUrl = currentSettings.serverUrl,
+                        apiToken = currentSettings.apiToken
+                    )
+                    val label = result.location?.name ?: cleaned
+                    _uiState.update {
+                        it.copy(
+                            weatherControl = it.weatherControl.copy(
+                                location = result.location,
+                                isSaving = false,
+                                errorMessage = null,
+                                hasLoaded = true
+                            ),
+                            statusBanner = "Weather location set to $label."
+                        )
+                    }
+                    onSuccess()
+                }
+                is WeatherLocationResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            weatherControl = it.weatherControl.copy(
+                                isSaving = false,
+                                errorMessage = result.message
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** Clears the saved weather forecast location on the Raspberry Pi. */
+    fun clearWeatherLocation() {
+        val currentSettings = _uiState.value.settings
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    weatherControl = it.weatherControl.copy(
+                        isSaving = true,
+                        errorMessage = null
+                    )
+                )
+            }
+            when (
+                val result = container.piApiClient.clearWeatherLocation(
+                    serverUrl = currentSettings.serverUrl,
+                    apiToken = currentSettings.apiToken
+                )
+            ) {
+                is WeatherLocationResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            weatherControl = it.weatherControl.copy(
+                                location = null,
+                                isSaving = false,
+                                errorMessage = null
+                            ),
+                            statusBanner = "Weather location cleared."
+                        )
+                    }
+                }
+                is WeatherLocationResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            weatherControl = it.weatherControl.copy(
+                                isSaving = false,
                                 errorMessage = result.message
                             )
                         )

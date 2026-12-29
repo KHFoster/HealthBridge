@@ -695,14 +695,18 @@ def build_demo_calendar(now: datetime | None = None, days: int = 7) -> dict[str,
             "_end_dt": en,
         }
 
-    # Include an event around the current hour so the live "NOW" highlight can be seen in demo mode.
+    # Include an event around the current hour so the live "NOW" highlight can be seen in demo mode,
+    # and enough timed items on day 0 to demonstrate Today's Schedule overflow auto-scroll.
     cur_hour = max(8, min(20, current.hour))
     sample = [
         _ev(0, "HealthBridge Enclosure Print", None, cal="Projects"),
         _ev(0, "Morning Run — 5K", (7, 30), 45, "Neighborhood Trail"),
+        _ev(0, "Standup & Sprint Sync", (10, 0), 30, "Meet", "Work"),
         _ev(0, "Desk Build & Switch Wiring", (cur_hour, 0), 90, "Workshop"),
+        _ev(0, "Hardware Parts Check", (15, 30), 30, "Workbench"),
         _ev(0, "Grocery Pickup", (17, 30), 30, "Market Street"),
         _ev(0, "Dinner with Family", (19, 0), 90, "Home"),
+        _ev(0, "Evening Stretch & Mobility", (21, 0), 30, "Living Room"),
         _ev(1, "Design Review", (9, 30), 60, "Conference Room B", "Work"),
         _ev(1, "Gym — Push Day", (17, 30), 60, "Fitness Center"),
         _ev(2, "Dentist Cleaning", (10, 0), 60, "Downtown Dental"),

@@ -633,6 +633,33 @@
       white-space: nowrap;
     }
 
+    /* Minimalist sunrise / sunset indicator inside Today's Schedule header */
+    .cal-sun-times {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .cal-sun-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .cal-sun-item svg {
+      color: var(--accent);
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .cal-sun-sep {
+      opacity: 0.45;
+    }
+
     .cal-today-list {
       flex: 1;
       display: flex;
@@ -640,6 +667,22 @@
       gap: 7px;
       min-height: 0;
       overflow: hidden;
+    }
+
+    .cal-today-list.can-scroll {
+      padding-bottom: 10px;
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+    }
+
+    .cal-today-list.can-scroll.scrolled-mid {
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 88%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 88%, transparent 100%);
+    }
+
+    .cal-today-list.can-scroll.scrolled-end {
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 100%);
     }
 
     .cal-event-item {
@@ -670,6 +713,36 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+    }
+
+    .cal-event-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Inline hourly forecast badge paired with each timed event */
+    .cal-event-wx {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .cal-event-wx svg {
+      color: var(--accent);
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .cal-event-wx-pop {
+      color: var(--accent-strong);
+      font-weight: 700;
     }
 
     .cal-event-time {
@@ -752,6 +825,198 @@
       overflow: hidden;
     }
 
+    .cal-day-row.has-weather {
+      grid-template-columns: 66px minmax(0, 1fr) 118px;
+    }
+
+    /* Current weather strip shown under the time & date on Button 2 (Clock Face) */
+    .clock-weather {
+      margin-top: 26px;
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 20px;
+      border-radius: 999px;
+      background: rgba(21, 18, 18, 0.86);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .clock-weather-icon {
+      width: 28px;
+      height: 28px;
+      color: var(--accent-strong);
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+    }
+
+    .clock-weather-temp {
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      line-height: 1;
+    }
+
+    .clock-weather-sep {
+      width: 1px;
+      height: 20px;
+      background: var(--border);
+    }
+
+    .clock-weather-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1px;
+      text-align: left;
+    }
+
+    .clock-weather-cond {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.15;
+    }
+
+    .clock-weather-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+      line-height: 1.15;
+    }
+
+    /* Today's 4-part daypart forecast strip inside Button 4 (Calendar) left column */
+    .cal-today-weather {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 5px;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cal-dp-cell {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .cal-dp-cell.active {
+      border-color: var(--burgundy-border);
+      background: linear-gradient(180deg, rgba(201, 59, 75, 0.14) 0%, var(--surface-alt) 100%);
+    }
+
+    .cal-dp-cell.past {
+      opacity: 0.58;
+    }
+
+    .cal-dp-top {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 0.6rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      line-height: 1.1;
+    }
+
+    .cal-dp-cell.active .cal-dp-top {
+      color: #f4b7be;
+    }
+
+    .cal-dp-pop {
+      color: var(--accent-strong);
+      font-weight: 700;
+    }
+
+    .cal-dp-main {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      line-height: 1.1;
+    }
+
+    .cal-dp-icon {
+      width: 16px;
+      height: 16px;
+      color: var(--accent-strong);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .cal-dp-temp {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .cal-dp-range {
+      font-size: 0.6rem;
+      color: var(--muted);
+      line-height: 1.05;
+      white-space: nowrap;
+    }
+
+    /* Compact forecast column on the right edge of each 7-day row */
+    .cal-day-weather {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 7px;
+      border-left: 1px solid var(--border);
+      padding-left: 8px;
+      font-variant-numeric: tabular-nums;
+      min-width: 0;
+    }
+
+    .cal-dw-icon {
+      width: 18px;
+      height: 18px;
+      color: var(--accent);
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+    }
+
+    .cal-dw-temps {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.15;
+    }
+
+    .cal-dw-hl {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .cal-dw-hl span {
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .cal-dw-pop {
+      font-size: 0.64rem;
+      color: var(--accent);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
     .cal-day-row.is-today {
       border-color: var(--burgundy-border);
       background: linear-gradient(90deg, rgba(201, 59, 75, 0.14) 0%, var(--surface-alt) 42%);
@@ -805,16 +1070,20 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      max-width: 245px;
-      padding: 3px 8px;
+      max-width: 220px;
+      padding: 2px 7px;
       border-radius: 6px;
       background: rgba(12, 10, 10, 0.55);
       border: 1px solid var(--border);
-      font-size: 0.72rem;
+      font-size: 0.71rem;
       color: var(--text);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    .cal-day-row.has-weather .cal-mini-pill {
+      max-width: 172px;
     }
 
     .cal-mini-pill.allday {
@@ -1045,6 +1314,15 @@
     <div class="clock-face-divider" aria-hidden="true"></div>
     <div class="clock-face-weekday" id="clockFaceWeekday">—</div>
     <div class="clock-face-date" id="clockFaceDate">—</div>
+    <div id="clockWeather" class="clock-weather hidden" aria-label="Current Weather">
+      <span id="clockWeatherIcon" class="clock-weather-icon" aria-hidden="true"></span>
+      <span id="clockWeatherTemp" class="clock-weather-temp">--°</span>
+      <span class="clock-weather-sep" aria-hidden="true"></span>
+      <div class="clock-weather-meta">
+        <span id="clockWeatherCond" class="clock-weather-cond">—</span>
+        <span id="clockWeatherSub" class="clock-weather-sub">—</span>
+      </div>
+    </div>
   </section>
 
   <!-- Button 4: Google Calendar view (Today + Whole Week) -->
@@ -1093,6 +1371,7 @@
           <div class="cal-today-title" id="calTodayHeading">—</div>
           <span class="cal-count-pill" id="calTodayCount">0 events</span>
         </div>
+        <div id="calTodayWeather" class="cal-today-weather hidden" aria-label="Today's forecast by time of day"></div>
         <div id="calTodayAllDay" class="cal-allday-strip hidden"></div>
         <div id="calTodayList" class="cal-today-list"></div>
       </section>
@@ -1108,7 +1387,7 @@
 
     <footer>
       <span id="calFooterLeft">Auto-refresh every 5m • Press D for demo</span>
-      <span id="calFooterRight">JRP7002 • 1024×600 • Google Calendar iCal</span>
+      <span id="calFooterRight">JRP7002 • 1024×600 • Calendar &amp; Forecast</span>
     </footer>
   </div>
 
@@ -1119,9 +1398,10 @@
   <div id="viewToast" class="view-toast" role="status" aria-live="polite"></div>
 
   <script>
-    // Poll the local Pi server every 30s for Health Connect payloads and every 5m for Calendar.
+    // Poll intervals: 30s for Health Connect payloads, 5m for Calendar, 15m for Weather.
     const REFRESH_MS = 30000;
     const CALENDAR_REFRESH_MS = 300000;
+    const WEATHER_REFRESH_MS = 900000;
 
     // Physical switch / keyboard button assignments (1-5).
     // Button 5 is intentionally left open for future assignment.
@@ -1144,7 +1424,13 @@
     let screenOff = false;
     let calendarDemoMode = ["1", "true", "yes"].includes((urlParams.get("demo") || "").toLowerCase());
     let calendarLoadedOnce = false;
+    let latestCalendarData = null;
+    let latestWeatherData = null;
     let toastTimer = null;
+    let todayScrollTimer = null;
+    let todayScrollPos = 0;
+    let todayScrollPhase = "pause-top";
+    let todayScrollPauseUntil = 0;
 
     // Color mapping for Health Connect sleep stage enum strings rendered in the stacked bar.
     const STAGE_COLORS = {
@@ -1185,8 +1471,13 @@
       if (viewName === "clock" || viewName === "calendar") {
         updateClock();
       }
-      if (viewName === "calendar" && !calendarLoadedOnce) {
-        loadCalendar(false);
+      if (viewName === "calendar") {
+        if (!calendarLoadedOnce) {
+          loadCalendar(false);
+        }
+        requestAnimationFrame(() => startTodayAutoScroll());
+      } else {
+        stopTodayAutoScroll();
       }
     }
 
@@ -1196,6 +1487,11 @@
       $("screenOffOverlay").classList.toggle("hidden", !screenOff);
       if (!screenOff) {
         updateClock();
+        if (activeView === "calendar") {
+          requestAnimationFrame(() => startTodayAutoScroll());
+        }
+      } else {
+        stopTodayAutoScroll();
       }
     }
 
@@ -1693,7 +1989,7 @@
 
         $("kpiSteps").textContent = fmtNum(s.steps);
         $("kpiDistance").textContent = s.distanceMeters != null
-          ? `${(s.distanceMeters / 1000).toFixed(2)} km`
+          ? `${(s.distanceMeters / 1609.344).toFixed(2)} mi`
           : "No distance data";
 
         $("kpiHr").textContent = s.latestHeartRateBpm != null ? fmtNum(s.latestHeartRateBpm) : "—";
@@ -1717,8 +2013,10 @@
 
         $("kpiWorkouts").textContent = s.workoutCount != null ? fmtNum(s.workoutCount) : "0";
 
-        $("kpiWeight").textContent = s.latestWeightKg != null ? Number(s.latestWeightKg).toFixed(1) : "—";
-        $("kpiWeightUnit").textContent = s.latestWeightKg != null ? "kg" : "";
+        $("kpiWeight").textContent = s.latestWeightKg != null
+          ? (Number(s.latestWeightKg) * 2.2046226218).toFixed(1)
+          : "—";
+        $("kpiWeightUnit").textContent = s.latestWeightKg != null ? "lbs" : "";
         $("kpiBodyFat").textContent = s.latestBodyFatPercent != null
           ? `Body fat ${Number(s.latestBodyFatPercent).toFixed(1)}%`
           : "No body fat data";
@@ -1855,9 +2153,11 @@
         empty.appendChild(sub);
         listEl.appendChild(empty);
       } else {
+        // Render every timed event for today, pairing each event with its forecasted hour weather;
+        // if the list exceeds card height, slow auto-scroll reveals the rest.
         const nowMs = Date.now();
-        const maxVisible = allDayEvents.length > 0 ? 5 : 6;
-        timedEvents.slice(0, maxVisible).forEach((ev) => {
+        const todayHourly = (latestWeatherData && latestWeatherData.configured && latestWeatherData.todayHourly) || {};
+        timedEvents.forEach((ev) => {
           const stMs = Date.parse(ev.start);
           const enMs = Date.parse(ev.end);
           const isNow = Number.isFinite(stMs) && Number.isFinite(enMs) && nowMs >= stMs && nowMs < enMs;
@@ -1873,11 +2173,39 @@
           timeEl.textContent = `${fmtTimeShort(ev.start)} – ${fmtTimeShort(ev.end)}`;
           top.appendChild(timeEl);
 
+          const rightWrap = document.createElement("div");
+          rightWrap.className = "cal-event-right";
+
+          if (Number.isFinite(stMs)) {
+            const evHour = new Date(stMs).getHours();
+            const hourFc = todayHourly[String(evHour)];
+            if (hourFc && hourFc.tempF != null) {
+              const wx = document.createElement("span");
+              wx.className = "cal-event-wx";
+              wx.title = hourFc.condition || "Forecast";
+              wx.innerHTML = weatherSvg(hourFc.icon, 13);
+              const tempSpan = document.createElement("span");
+              tempSpan.textContent = `${hourFc.tempF}°`;
+              wx.appendChild(tempSpan);
+              if (hourFc.precipProbPct != null && hourFc.precipProbPct >= 20) {
+                const popSpan = document.createElement("span");
+                popSpan.className = "cal-event-wx-pop";
+                popSpan.textContent = `• ${hourFc.precipProbPct}%`;
+                wx.appendChild(popSpan);
+              }
+              rightWrap.appendChild(wx);
+            }
+          }
+
           if (isNow) {
             const badge = document.createElement("span");
             badge.className = "cal-now-badge";
             badge.textContent = "NOW";
-            top.appendChild(badge);
+            rightWrap.appendChild(badge);
+          }
+
+          if (rightWrap.childElementCount > 0) {
+            top.appendChild(rightWrap);
           }
 
           const titleEl = document.createElement("div");
@@ -1895,22 +2223,23 @@
           }
           listEl.appendChild(item);
         });
-
-        if (timedEvents.length > maxVisible) {
-          const more = document.createElement("div");
-          more.className = "cal-overflow-pill";
-          more.style.alignSelf = "flex-start";
-          more.textContent = `+${timedEvents.length - maxVisible} more later today`;
-          listEl.appendChild(more);
-        }
       }
 
-      // Render 7-Day Week overview rows
+      // Render Today's weather card + minimalist sunrise/sunset times, then re-evaluate overflow auto-scroll
+      renderTodayCalendarWeather(latestWeatherData);
+      requestAnimationFrame(() => startTodayAutoScroll());
+
+      // Render 7-Day Week overview rows (with optional daily forecast column on the right)
+      const dailyWeather = (latestWeatherData && latestWeatherData.configured && latestWeatherData.daily) || {};
+      const hasAnyDailyWeather = Object.keys(dailyWeather).length > 0;
       const weekEl = $("calWeekRows");
       weekEl.innerHTML = "";
       week.slice(0, 7).forEach((day) => {
+        const dayFc = dailyWeather[day.date] || null;
         const row = document.createElement("div");
-        row.className = "cal-day-row" + (day.isToday ? " is-today" : "");
+        row.className = "cal-day-row"
+          + (day.isToday ? " is-today" : "")
+          + (hasAnyDailyWeather ? " has-weather" : "");
 
         const badge = document.createElement("div");
         badge.className = "cal-day-badge";
@@ -1933,7 +2262,7 @@
           none.textContent = "No events scheduled";
           evWrap.appendChild(none);
         } else {
-          const maxPills = 4;
+          const maxPills = hasAnyDailyWeather ? 3 : 4;
           events.slice(0, maxPills).forEach((ev) => {
             const pill = document.createElement("span");
             pill.className = "cal-mini-pill" + (ev.allDay ? " allday" : "");
@@ -1958,11 +2287,271 @@
 
         row.appendChild(badge);
         row.appendChild(evWrap);
+
+        if (hasAnyDailyWeather) {
+          const wCell = document.createElement("div");
+          wCell.className = "cal-day-weather";
+          if (dayFc) {
+            const iconSpan = document.createElement("span");
+            iconSpan.className = "cal-dw-icon";
+            iconSpan.innerHTML = weatherSvg(dayFc.icon, 18);
+            const temps = document.createElement("div");
+            temps.className = "cal-dw-temps";
+            const hl = document.createElement("div");
+            hl.className = "cal-dw-hl";
+            const hi = dayFc.highF != null ? `${dayFc.highF}°` : "—";
+            const lo = dayFc.lowF != null ? `${dayFc.lowF}°` : "—";
+            hl.innerHTML = `${hi} <span>/ ${lo}</span>`;
+            temps.appendChild(hl);
+            if (dayFc.precipProbPct != null && dayFc.precipProbPct >= 20) {
+              const pop = document.createElement("div");
+              pop.className = "cal-dw-pop";
+              pop.textContent = `${dayFc.precipProbPct}% precip`;
+              temps.appendChild(pop);
+            }
+            wCell.appendChild(iconSpan);
+            wCell.appendChild(temps);
+          }
+          row.appendChild(wCell);
+        }
+
         weekEl.appendChild(row);
       });
 
       const errNote = data.error ? ` • ${data.error}` : "";
       $("calFooterLeft").textContent = `Updated ${new Date().toLocaleTimeString()} • Auto-refresh 5m${errNote}`;
+    }
+
+    /** Return a crisp inline monochrome SVG icon matching an Open-Meteo icon key. */
+    function weatherSvg(iconKey, size = 24) {
+      const attrs = `width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"`;
+      switch (iconKey) {
+        case "clear_day":
+          return `<svg ${attrs}><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
+        case "clear_night":
+          return `<svg ${attrs}><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+        case "partly_cloudy_day":
+          return `<svg ${attrs}><path d="M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41"/><path d="M15.9 11.6A4 4 0 0 0 9.2 8.4"/><path d="M17.5 19H9a5 5 0 0 1-.5-9.97A4.5 4.5 0 0 1 17 11h.5a3.5 3.5 0 0 1 0 8z"/></svg>`;
+        case "partly_cloudy_night":
+          return `<svg ${attrs}><path d="M19 9a4.5 4.5 0 0 1-5.6-4.4 4.5 4.5 0 0 0 5.6 4.4z"/><path d="M17.5 20H9a5 5 0 0 1-.5-9.97A4.5 4.5 0 0 1 17 12h.5a3.5 3.5 0 0 1 0 8z"/></svg>`;
+        case "rain":
+          return `<svg ${attrs}><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M8 19v2M12 19v2M16 19v2"/></svg>`;
+        case "snow":
+          return `<svg ${attrs}><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><circle cx="8" cy="20" r="0.8" fill="currentColor"/><circle cx="12" cy="20" r="0.8" fill="currentColor"/><circle cx="16" cy="20" r="0.8" fill="currentColor"/></svg>`;
+        case "storm":
+          return `<svg ${attrs}><path d="M6 16.3A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 .5 8.9"/><polyline points="13 12 9 17 13 17 11 22"/></svg>`;
+        case "fog":
+          return `<svg ${attrs}><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 1 8.9"/><line x1="5" y1="19" x2="19" y2="19"/><line x1="7" y1="22" x2="17" y2="22"/></svg>`;
+        default:
+          return `<svg ${attrs}><path d="M17.5 19H9a5 5 0 0 1-.5-9.97A5.5 5.5 0 0 1 19 11.5h.5a3.5 3.5 0 0 1-2 7.5z"/></svg>`;
+      }
+    }
+
+    /** Render the current-weather strip under the Clock Face date (Button 2). */
+    function renderClockWeather(data) {
+      const box = $("clockWeather");
+      if (!data || !data.configured || !data.current || data.current.tempF == null) {
+        box.classList.add("hidden");
+        return;
+      }
+      const cur = data.current;
+      const locName = data.location && data.location.name ? data.location.name : "";
+      $("clockWeatherIcon").innerHTML = weatherSvg(cur.icon, 28);
+      $("clockWeatherTemp").textContent = `${cur.tempF}°F`;
+      $("clockWeatherCond").textContent = cur.condition || "Current Weather";
+
+      const parts = [];
+      if (cur.highF != null && cur.lowF != null) parts.push(`H ${cur.highF}° • L ${cur.lowF}°`);
+      if (cur.feelsLikeF != null) parts.push(`Feels ${cur.feelsLikeF}°`);
+      if (locName) parts.push(locName);
+      $("clockWeatherSub").textContent = parts.join(" • ");
+      box.classList.remove("hidden");
+    }
+
+    /** Return a tiny minimalist monochrome SVG glyph for sunrise or sunset. */
+    function sunSvg(kind) {
+      const attrs = `width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"`;
+      if (kind === "sunrise") {
+        return `<svg ${attrs}><path d="M12 2v7M8.5 5.5L12 2l3.5 3.5"/><path d="M6 19a6 6 0 0 1 12 0"/><path d="M2 19h20"/></svg>`;
+      }
+      return `<svg ${attrs}><path d="M12 2v7M8.5 5.5L12 9l3.5-3.5"/><path d="M6 19a6 6 0 0 1 12 0"/><path d="M2 19h20"/></svg>`;
+    }
+
+    /** Stop the Today's Schedule slow auto-scroll loop and clear active fade masks when idle. */
+    function stopTodayAutoScroll() {
+      if (todayScrollTimer) {
+        clearInterval(todayScrollTimer);
+        todayScrollTimer = null;
+      }
+    }
+
+    /**
+     * Slowly auto-scroll Today's Schedule (`#calTodayList`) whenever the task list overflows the card.
+     * Dwells 3.5s at the top and bottom, glides down at ~16 px/s, then returns smoothly to the top.
+     */
+    function startTodayAutoScroll() {
+      stopTodayAutoScroll();
+      const listEl = $("calTodayList");
+      if (!listEl) return;
+
+      listEl.scrollTop = 0;
+      todayScrollPos = 0;
+      listEl.classList.remove("can-scroll", "scrolled-mid", "scrolled-end");
+
+      if (activeView !== "calendar" || screenOff) return;
+      const maxScroll = listEl.scrollHeight - listEl.clientHeight;
+      if (maxScroll <= 2) return;
+
+      listEl.classList.add("can-scroll");
+      todayScrollPhase = "pause-top";
+      todayScrollPauseUntil = Date.now() + 3500;
+
+      const tickMs = 40;
+      const downPxPerTick = 0.65; // ~16 px/sec slow, readable pace
+      const upPxPerTick = 2.0;    // ~50 px/sec gentle return to top
+
+      todayScrollTimer = setInterval(() => {
+        if (activeView !== "calendar" || screenOff) {
+          stopTodayAutoScroll();
+          return;
+        }
+        const limit = listEl.scrollHeight - listEl.clientHeight;
+        if (limit <= 2) {
+          listEl.scrollTop = 0;
+          listEl.classList.remove("can-scroll", "scrolled-mid", "scrolled-end");
+          stopTodayAutoScroll();
+          return;
+        }
+
+        const now = Date.now();
+        if (todayScrollPhase === "pause-top") {
+          if (now >= todayScrollPauseUntil) {
+            todayScrollPhase = "down";
+          }
+        } else if (todayScrollPhase === "down") {
+          todayScrollPos = Math.min(limit, todayScrollPos + downPxPerTick);
+          listEl.scrollTop = todayScrollPos;
+          if (todayScrollPos >= limit - 0.5) {
+            todayScrollPos = limit;
+            listEl.scrollTop = limit;
+            todayScrollPhase = "pause-bottom";
+            todayScrollPauseUntil = now + 3500;
+          }
+        } else if (todayScrollPhase === "pause-bottom") {
+          if (now >= todayScrollPauseUntil) {
+            todayScrollPhase = "up";
+          }
+        } else if (todayScrollPhase === "up") {
+          todayScrollPos = Math.max(0, todayScrollPos - upPxPerTick);
+          listEl.scrollTop = todayScrollPos;
+          if (todayScrollPos <= 0.5) {
+            todayScrollPos = 0;
+            listEl.scrollTop = 0;
+            todayScrollPhase = "pause-top";
+            todayScrollPauseUntil = now + 3500;
+          }
+        }
+
+        const atTop = listEl.scrollTop <= 2;
+        const atEnd = listEl.scrollTop >= limit - 2;
+        listEl.classList.toggle("scrolled-mid", !atTop && !atEnd);
+        listEl.classList.toggle("scrolled-end", atEnd && !atTop);
+      }, tickMs);
+    }
+
+    /** Render Today's 4-part daypart forecast + minimalist sunrise/sunset times inside the Calendar Today column. */
+    function renderTodayCalendarWeather(data) {
+      const box = $("calTodayWeather");
+      const subEl = $("calTodaySub");
+      if (!data || !data.configured) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        subEl.className = "";
+        subEl.textContent = "Current Day";
+        return;
+      }
+
+      const cur = data.current || {};
+      if (cur.sunrise && cur.sunset) {
+        subEl.className = "cal-sun-times";
+        subEl.innerHTML =
+          `<span class="cal-sun-item" title="Sunrise">${sunSvg("sunrise")}<span>${cur.sunrise}</span></span>` +
+          `<span class="cal-sun-sep" aria-hidden="true">•</span>` +
+          `<span class="cal-sun-item" title="Sunset">${sunSvg("sunset")}<span>${cur.sunset}</span></span>`;
+      } else {
+        subEl.className = "";
+        subEl.textContent = "Current Day";
+      }
+
+      const dayparts = Array.isArray(data.todayDayparts) ? data.todayDayparts : [];
+      if (dayparts.length === 0) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        return;
+      }
+
+      const nowHour = new Date().getHours();
+      box.innerHTML = "";
+      dayparts.slice(0, 4).forEach((dp) => {
+        const isActive = nowHour >= dp.startHour && nowHour <= dp.endHour;
+        const isPast = nowHour > dp.endHour;
+
+        const cell = document.createElement("div");
+        cell.className = "cal-dp-cell" + (isActive ? " active" : isPast ? " past" : "");
+
+        const top = document.createElement("div");
+        top.className = "cal-dp-top";
+        const lbl = document.createElement("span");
+        lbl.textContent = dp.label === "Morning" ? "Morn" : dp.label === "Evening" ? "Eve" : dp.label;
+        top.appendChild(lbl);
+        if (dp.precipProbPct != null && dp.precipProbPct >= 20) {
+          const pop = document.createElement("span");
+          pop.className = "cal-dp-pop";
+          pop.textContent = `${dp.precipProbPct}%`;
+          top.appendChild(pop);
+        }
+
+        const main = document.createElement("div");
+        main.className = "cal-dp-main";
+        const iconSpan = document.createElement("span");
+        iconSpan.className = "cal-dp-icon";
+        iconSpan.innerHTML = weatherSvg(dp.icon, 16);
+        const tempSpan = document.createElement("span");
+        tempSpan.className = "cal-dp-temp";
+        tempSpan.textContent = dp.tempF != null ? `${dp.tempF}°` : "—";
+        main.appendChild(iconSpan);
+        main.appendChild(tempSpan);
+
+        const range = document.createElement("div");
+        range.className = "cal-dp-range";
+        range.textContent = dp.range || "";
+
+        cell.appendChild(top);
+        cell.appendChild(main);
+        cell.appendChild(range);
+        box.appendChild(cell);
+      });
+
+      box.classList.remove("hidden");
+    }
+
+    /** Fetch live current + 7-day forecast from `/api/weather` and repaint Clock & Calendar views. */
+    async function loadWeather(forceRefresh = false) {
+      try {
+        const qs = [];
+        if (calendarDemoMode) qs.push("demo=1");
+        if (forceRefresh) qs.push("refresh=1");
+        const url = "/api/weather" + (qs.length ? `?${qs.join("&")}` : "");
+        const res = await fetch(url, { cache: "no-store" });
+        const data = await res.json();
+        latestWeatherData = data;
+        renderClockWeather(data);
+        if (latestCalendarData) {
+          renderCalendar(latestCalendarData);
+        }
+      } catch (_err) {
+        // Keep last good weather on transient error
+      }
     }
 
     /** Fetch Today + 7-Day Google Calendar events from `/api/calendar` and repaint `#viewCalendar`. */
@@ -1975,6 +2564,7 @@
         const res = await fetch(url, { cache: "no-store" });
         const data = await res.json();
         calendarLoadedOnce = true;
+        latestCalendarData = data;
         renderCalendar(data);
       } catch (err) {
         setCalStatus("error", "Offline");
@@ -1983,7 +2573,7 @@
     }
 
     // Keyboard controls for local testing & USB keyboard fallback:
-    // Keys 1-5 map directly to Cherry MX buttons 1-5; R refreshes data; D toggles Calendar demo mode.
+    // Keys 1-5 map directly to Cherry MX buttons 1-5; R refreshes data; D toggles Demo mode.
     document.addEventListener("keydown", (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key >= "1" && e.key <= "5") {
@@ -1993,12 +2583,14 @@
       if (e.key === "r" || e.key === "R") {
         loadDashboard();
         loadCalendar(true);
+        loadWeather(true);
         return;
       }
-      if ((e.key === "d" || e.key === "D") && activeView === "calendar" && !screenOff) {
+      if ((e.key === "d" || e.key === "D") && (activeView === "calendar" || activeView === "clock") && !screenOff) {
         calendarDemoMode = !calendarDemoMode;
-        showToast(calendarDemoMode ? "Calendar Demo Mode ON" : "Calendar Live Mode");
+        showToast(calendarDemoMode ? "Demo Mode ON (Calendar + Weather)" : "Live Mode");
         loadCalendar(true);
+        loadWeather(true);
       }
     });
 
@@ -2013,7 +2605,7 @@
       setView("health");
     }
 
-    // Kick off 1-second clock updates (skipped while screen is off), 30s health polling, and 5m calendar polling.
+    // Kick off 1-second clock updates (skipped while screen is off), 30s health, 5m calendar, and 15m weather polling.
     updateClock();
     setInterval(() => {
       if (!screenOff) updateClock();
@@ -2022,6 +2614,8 @@
     setInterval(loadDashboard, REFRESH_MS);
     loadCalendar(false);
     setInterval(() => loadCalendar(false), CALENDAR_REFRESH_MS);
+    loadWeather(false);
+    setInterval(() => loadWeather(false), WEATHER_REFRESH_MS);
   </script>
 </body>
 </html>

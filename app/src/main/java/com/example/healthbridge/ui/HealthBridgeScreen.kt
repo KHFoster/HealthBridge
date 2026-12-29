@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material.icons.outlined.NetworkCheck
 import androidx.compose.material.icons.outlined.Refresh
@@ -127,6 +128,9 @@ fun HealthBridgeScreen(
     onLoadCalendars: (Boolean) -> Unit,
     onAddCalendar: (String, String, () -> Unit) -> Unit,
     onRemoveCalendar: (CalendarSource) -> Unit,
+    onLoadWeatherLocation: () -> Unit,
+    onSaveWeatherLocation: (String, () -> Unit) -> Unit,
+    onClearWeatherLocation: () -> Unit,
     onClearSyncLog: () -> Unit,
     onDismissBanner: () -> Unit
 ) {
@@ -142,8 +146,10 @@ fun HealthBridgeScreen(
     }
 
     LaunchedEffect(selectedTab, uiState.settings.serverUrl) {
-        if (selectedTab == BridgeTab.CALENDARS) {
-            onLoadCalendars(false)
+        when (selectedTab) {
+            BridgeTab.CALENDARS -> onLoadCalendars(false)
+            BridgeTab.SETTINGS -> onLoadWeatherLocation()
+            BridgeTab.BRIDGE -> Unit
         }
     }
 
@@ -235,6 +241,8 @@ fun HealthBridgeScreen(
                 onToggleUnmeteredWifi = onToggleUnmeteredWifi,
                 onToggleMetric = onToggleMetric,
                 onSaveYearlyStepGoal = onSaveYearlyStepGoal,
+                onSaveWeatherLocation = onSaveWeatherLocation,
+                onClearWeatherLocation = onClearWeatherLocation,
                 onRequestHealthPermissions = onRequestHealthPermissions,
                 onOpenHealthConnectSettings = onOpenHealthConnectSettings
             )
@@ -933,12 +941,15 @@ private fun SettingsContent(
     onToggleUnmeteredWifi: (Boolean) -> Unit,
     onToggleMetric: (MetricCategory, Boolean) -> Unit,
     onSaveYearlyStepGoal: (Long) -> Unit,
+    onSaveWeatherLocation: (String, () -> Unit) -> Unit,
+    onClearWeatherLocation: () -> Unit,
     onRequestHealthPermissions: () -> Unit,
     onOpenHealthConnectSettings: () -> Unit
 ) {
     var urlInput by remember(uiState.settings.serverUrl) {
         mutableStateOf(uiState.settings.serverUrl)
     }
+    var weatherQueryInput by rememberSaveable { mutableStateOf("") }
     var tokenInput by remember(uiState.settings.apiToken) {
         mutableStateOf(uiState.settings.apiToken)
     }
@@ -1137,7 +1148,7 @@ private fun SettingsContent(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Wi-Fi only", style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                text = "Only upload on unmetered networks",
+                                text = "Only sync when connected to Wi-Fi",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1236,6 +1247,128 @@ private fun SettingsContent(
                             text = "Note: Tap Request under Health Connect Permissions to grant historical data access for full-year YTD totals (beyond 30 days).",
                             style = MaterialTheme.typography.bodySmall,
                             color = StatusWarning
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            val weatherState = uiState.weatherControl
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Weather Forecast Location",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Shown on the Pi Clock Face and Calendar views",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (weatherState.location != null) {
+                            TextButton(
+                                onClick = onClearWeatherLocation,
+                                enabled = !weatherState.isSaving
+                            ) {
+                                Text("Clear")
+                            }
+                        }
+                    }
+
+                    if (weatherState.location != null) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.LocationOn,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = weatherState.location.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = String.format(
+                                            Locale.US,
+                                            "%.4f, %.4f • Open-Meteo (°F)",
+                                            weatherState.location.latitude,
+                                            weatherState.location.longitude
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = weatherQueryInput,
+                            onValueChange = { weatherQueryInput = it },
+                            label = { Text("City, State or ZIP") },
+                            placeholder = { Text("e.g., Columbus, OH") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = {
+                                onSaveWeatherLocation(weatherQueryInput) {
+                                    weatherQueryInput = ""
+                                }
+                            },
+                            enabled = !weatherState.isSaving && weatherQueryInput.isNotBlank()
+                        ) {
+                            if (weatherState.isSaving) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                            } else {
+                                Text("Save")
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(visible = weatherState.errorMessage != null) {
+                        Text(
+                            text = weatherState.errorMessage.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
                 }
@@ -1784,6 +1917,9 @@ private fun HealthBridgeDashboardPreview() {
             onLoadCalendars = {},
             onAddCalendar = { _, _, _ -> },
             onRemoveCalendar = {},
+            onLoadWeatherLocation = {},
+            onSaveWeatherLocation = { _, _ -> },
+            onClearWeatherLocation = {},
             onClearSyncLog = {},
             onDismissBanner = {}
         )

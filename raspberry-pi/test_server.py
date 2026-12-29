@@ -14,6 +14,7 @@ from urllib.request import Request, urlopen
 
 from calendar_ics import CalendarClient, parse_ics_to_window
 from server import HealthBridgeServer, HealthDatabase
+from weather_client import WeatherClient, parse_open_meteo_forecast
 
 
 class HealthBridgeServerTest(unittest.TestCase):
@@ -28,11 +29,16 @@ class HealthBridgeServerTest(unittest.TestCase):
             config_file=Path(self._tmp.name) / "missing_calendar_urls.txt",
             env_value="",
         )
+        self.weather_client = WeatherClient(
+            config_file=Path(self._tmp.name) / "weather_location.json",
+            env_value="",
+        )
         self.server = HealthBridgeServer(
             ("127.0.0.1", 0),
             db=self.db,
             api_token="secret-token",
             calendar_client=self.calendar_client,
+            weather_client=self.weather_client,
         )
         port = self.server.server_address[1]
         self.base_url = f"http://127.0.0.1:{port}"
@@ -329,6 +335,129 @@ class CalendarSourcesApiTest(HealthBridgeServerTest):
             self.assertTrue(body["ok"])
             self.assertEqual(len(body["calendars"]), 1)
             self.assertEqual(body["calendars"][0]["label"], "Personal")
+
+    def test_weather_demo_and_location_crud(self) -> None:
+        """Verify `/api/weather`, `/api/weather?demo=1`, and auth-gated location save/delete."""
+        with urlopen(f"{self.base_url}/api/weather") as resp:
+            self.assertEqual(resp.status, 200)
+            body = json.loads(resp.read().decode("utf-8"))
+            self.assertFalse(body["configured"])
+
+        with urlopen(f"{self.base_url}/api/weather?demo=1") as resp:
+            self.assertEqual(resp.status, 200)
+            demo = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(demo["configured"])
+            self.assertTrue(demo["demo"])
+            self.assertEqual(len(demo["daily"]), 7)
+            self.assertIsNotNone(demo["current"]["tempF"])
+
+        # Unauthorized location GET should fail with 401
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(f"{self.base_url}/api/weather/location")
+        self.assertEqual(ctx.exception.code, 401)
+
+        auth_headers = {
+            "Authorization": "Bearer secret-token",
+            "Content-Type": "application/json",
+        }
+        # Save location by coordinates (no network geocoding needed in unit test)
+        save_req = Request(
+            f"{self.base_url}/api/weather/location",
+            data=json.dumps({"name": "Columbus, OH", "latitude": 39.9612, "longitude": -82.9988}).encode("utf-8"),
+            method="POST",
+            headers=auth_headers,
+        )
+        with urlopen(save_req) as resp:
+            self.assertEqual(resp.status, 200)
+            saved = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(saved["configured"])
+            self.assertEqual(saved["location"]["name"], "Columbus, OH")
+
+        # Read back saved location
+        get_req = Request(
+            f"{self.base_url}/api/weather/location",
+            headers={"Authorization": "Bearer secret-token"},
+        )
+        with urlopen(get_req) as resp:
+            self.assertEqual(resp.status, 200)
+            got = json.loads(resp.read().decode("utf-8"))
+            self.assertEqual(got["location"]["latitude"], 39.9612)
+
+        # Delete saved location
+        del_req = Request(
+            f"{self.base_url}/api/weather/location",
+            method="DELETE",
+            headers={"Authorization": "Bearer secret-token"},
+        )
+        with urlopen(del_req) as resp:
+            self.assertEqual(resp.status, 200)
+            cleared = json.loads(resp.read().decode("utf-8"))
+            self.assertFalse(cleared["configured"])
+
+
+class WeatherParserTest(unittest.TestCase):
+    """Unit tests for Open-Meteo response normalization."""
+
+    def test_parse_open_meteo_forecast(self) -> None:
+        raw = {
+            "current": {
+                "temperature_2m": 37.6,
+                "apparent_temperature": 31.4,
+                "relative_humidity_2m": 64,
+                "is_day": 0,
+                "weather_code": 2,
+                "wind_speed_10m": 9.3,
+            },
+            "hourly": {
+                "time": [
+                    "2026-12-28T07:00",
+                    "2026-12-28T09:00",
+                    "2026-12-28T14:00",
+                    "2026-12-28T18:00",
+                    "2026-12-28T22:00",
+                    "2026-12-29T09:00",
+                ],
+                "temperature_2m": [32.1, 35.9, 43.4, 38.8, 30.2, 40.0],
+                "weather_code": [0, 1, 2, 61, 3, 0],
+                "precipitation_probability": [5, 10, 15, 65, 20, 0],
+                "is_day": [1, 1, 1, 0, 0, 1],
+            },
+            "daily": {
+                "time": ["2026-12-28", "2026-12-29"],
+                "weather_code": [2, 61],
+                "temperature_2m_max": [44.2, 41.8],
+                "temperature_2m_min": [28.6, 26.9],
+                "precipitation_probability_max": [15, 70],
+                "sunrise": ["2026-12-28T07:51", "2026-12-29T07:52"],
+                "sunset": ["2026-12-28T17:17", "2026-12-29T17:18"],
+            },
+        }
+        parsed = parse_open_meteo_forecast(
+            raw,
+            {"name": "Columbus, OH", "latitude": 39.9612, "longitude": -82.9988},
+        )
+        self.assertEqual(parsed["current"]["tempF"], 38)
+        self.assertEqual(parsed["current"]["feelsLikeF"], 31)
+        self.assertEqual(parsed["current"]["icon"], "partly_cloudy_night")
+        self.assertEqual(parsed["current"]["highF"], 44)
+        self.assertEqual(parsed["current"]["lowF"], 29)
+        self.assertEqual(parsed["current"]["sunrise"], "7:51 AM")
+        self.assertEqual(parsed["current"]["sunset"], "5:17 PM")
+        self.assertEqual(parsed["daily"]["2026-12-29"]["condition"], "Rain")
+        self.assertEqual(parsed["daily"]["2026-12-29"]["precipProbPct"], 70)
+        self.assertEqual(parsed["daily"]["2026-12-29"]["sunrise"], "7:52 AM")
+        self.assertEqual(parsed["daily"]["2026-12-29"]["sunset"], "5:18 PM")
+        # Hourly map should contain only today's hours and drive the 4 dayparts
+        self.assertEqual(parsed["todayHourly"]["7"]["tempF"], 32)
+        self.assertEqual(parsed["todayHourly"]["18"]["icon"], "rain")
+        self.assertEqual(parsed["todayHourly"]["18"]["precipProbPct"], 65)
+        self.assertEqual(len(parsed["todayDayparts"]), 4)
+        by_key = {dp["key"]: dp for dp in parsed["todayDayparts"]}
+        self.assertEqual(by_key["morning"]["tempF"], 34)
+        self.assertEqual(by_key["midday"]["tempF"], 43)
+        self.assertEqual(by_key["evening"]["icon"], "rain")
+        self.assertEqual(by_key["evening"]["precipProbPct"], 65)
+        self.assertEqual(by_key["night"]["tempF"], 30)
 
 
 if __name__ == "__main__":

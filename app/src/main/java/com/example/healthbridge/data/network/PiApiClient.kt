@@ -4,6 +4,9 @@ import com.example.healthbridge.data.model.AddCalendarSourceRequest
 import com.example.healthbridge.data.model.CalendarSource
 import com.example.healthbridge.data.model.CalendarSourcesResponse
 import com.example.healthbridge.data.model.HealthPayload
+import com.example.healthbridge.data.model.SetWeatherLocationRequest
+import com.example.healthbridge.data.model.WeatherLocation
+import com.example.healthbridge.data.model.WeatherLocationResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -44,6 +47,20 @@ sealed class CalendarSourcesResult {
         val message: String,
         val statusCode: Int? = null
     ) : CalendarSourcesResult()
+}
+
+/**
+ * Outcome of a weather location read/save/delete request against the Raspberry Pi server.
+ */
+sealed class WeatherLocationResult {
+    /** Request succeeded; [location] is `null` when weather is not configured. */
+    data class Success(val location: WeatherLocation?) : WeatherLocationResult()
+
+    /** Request failed due to invalid location, auth rejection, or unreachable Pi. */
+    data class Failure(
+        val message: String,
+        val statusCode: Int? = null
+    ) : WeatherLocationResult()
 }
 
 /**
@@ -325,6 +342,112 @@ class PiApiClient(
             CalendarSourcesResult.Failure("Unexpected server response: ${e.message ?: "invalid JSON"}")
         } catch (e: IOException) {
             CalendarSourcesResult.Failure("Cannot reach Raspberry Pi: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    /** Derives the Raspberry Pi's `/api/weather/location` URL from [serverUrl]. */
+    fun resolveWeatherLocationUrl(serverUrl: String): String? {
+        val base = serverUrl.trim().toHttpUrlOrNull() ?: return null
+        return base.newBuilder()
+            .encodedPath("/api/weather/location")
+            .query(null)
+            .fragment(null)
+            .build()
+            .toString()
+    }
+
+    /** Fetches the currently saved weather forecast location from the Raspberry Pi. */
+    suspend fun fetchWeatherLocation(
+        serverUrl: String,
+        apiToken: String
+    ): WeatherLocationResult = withContext(Dispatchers.IO) {
+        val targetUrl = resolveWeatherLocationUrl(serverUrl)
+            ?: return@withContext WeatherLocationResult.Failure(
+                "Configure a valid Raspberry Pi Server URL in Settings first."
+            )
+        val request = buildAuthedRequest(targetUrl, apiToken).get().build()
+        executeWeatherLocationCall(request)
+    }
+
+    /** Geocodes and saves a city/state, ZIP, or lat/lon weather location on the Raspberry Pi. */
+    suspend fun saveWeatherLocation(
+        serverUrl: String,
+        apiToken: String,
+        query: String
+    ): WeatherLocationResult = withContext(Dispatchers.IO) {
+        val cleaned = query.trim()
+        if (cleaned.isEmpty()) {
+            return@withContext WeatherLocationResult.Failure("Enter a city, state, or ZIP code.")
+        }
+        val targetUrl = resolveWeatherLocationUrl(serverUrl)
+            ?: return@withContext WeatherLocationResult.Failure(
+                "Configure a valid Raspberry Pi Server URL in Settings first."
+            )
+        val bodyJson = json.encodeToString(
+            SetWeatherLocationRequest.serializer(),
+            SetWeatherLocationRequest(query = cleaned)
+        )
+        val request = buildAuthedRequest(targetUrl, apiToken)
+            .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
+            .header("Content-Type", "application/json")
+            .build()
+        executeWeatherLocationCall(request)
+    }
+
+    /** Clears the saved weather forecast location on the Raspberry Pi. */
+    suspend fun clearWeatherLocation(
+        serverUrl: String,
+        apiToken: String
+    ): WeatherLocationResult = withContext(Dispatchers.IO) {
+        val targetUrl = resolveWeatherLocationUrl(serverUrl)
+            ?: return@withContext WeatherLocationResult.Failure(
+                "Configure a valid Raspberry Pi Server URL in Settings first."
+            )
+        val request = buildAuthedRequest(targetUrl, apiToken).delete().build()
+        executeWeatherLocationCall(request)
+    }
+
+    /** Triggers an immediate Open-Meteo cache refresh on the Raspberry Pi (`GET /api/weather?refresh=1`). */
+    suspend fun refreshPiWeather(serverUrl: String, apiToken: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val base = serverUrl.trim().toHttpUrlOrNull() ?: return@withContext false
+            val targetUrl = base.newBuilder()
+                .encodedPath("/api/weather")
+                .query("refresh=1")
+                .fragment(null)
+                .build()
+                .toString()
+            val request = buildAuthedRequest(targetUrl, apiToken).get().build()
+            runCatching {
+                httpClient.newCall(request).execute().use { it.isSuccessful }
+            }.getOrDefault(false)
+        }
+
+    private fun executeWeatherLocationCall(request: Request): WeatherLocationResult {
+        return try {
+            httpClient.newCall(request).execute().use { response ->
+                val code = response.code
+                val rawBody = response.body.string()
+                if (response.isSuccessful) {
+                    val parsed = json.decodeFromString(WeatherLocationResponse.serializer(), rawBody)
+                    WeatherLocationResult.Success(parsed.location)
+                } else {
+                    val serverError = runCatching {
+                        json.decodeFromString(WeatherLocationResponse.serializer(), rawBody).error
+                    }.getOrNull()
+                    val msg = when {
+                        !serverError.isNullOrBlank() -> serverError
+                        code == 401 || code == 403 -> "Auth rejected (HTTP $code). Check your Bearer token."
+                        code == 404 -> "Pi server needs the latest weather update (HTTP 404)."
+                        else -> "Server returned HTTP $code"
+                    }
+                    WeatherLocationResult.Failure(message = msg, statusCode = code)
+                }
+            }
+        } catch (e: SerializationException) {
+            WeatherLocationResult.Failure("Unexpected server response: ${e.message ?: "invalid JSON"}")
+        } catch (e: IOException) {
+            WeatherLocationResult.Failure("Cannot reach Raspberry Pi: ${e.message ?: e.javaClass.simpleName}")
         }
     }
 

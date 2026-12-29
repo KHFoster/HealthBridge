@@ -81,6 +81,9 @@ class MainActivity : ComponentActivity() {
                     onLoadCalendars = viewModel::loadCalendars,
                     onAddCalendar = viewModel::addCalendar,
                     onRemoveCalendar = viewModel::removeCalendar,
+                    onLoadWeatherLocation = viewModel::loadWeatherLocation,
+                    onSaveWeatherLocation = viewModel::saveWeatherLocation,
+                    onClearWeatherLocation = viewModel::clearWeatherLocation,
                     onClearSyncLog = viewModel::clearSyncLog,
                     onDismissBanner = viewModel::clearBanner
                 )

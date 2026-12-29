@@ -25,6 +25,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from calendar_ics import CalendarClient, build_demo_calendar
+from weather_client import WeatherClient, build_demo_weather
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -40,6 +41,10 @@ DEFAULT_CALENDAR_URLS_FILE = Path(
     os.environ.get("HEALTHBRIDGE_CALENDAR_FILE", str(BASE_DIR / "calendar_urls.txt"))
 )
 DEFAULT_CALENDAR_REFRESH_SEC = int(os.environ.get("HEALTHBRIDGE_CALENDAR_REFRESH_SEC", "300"))
+DEFAULT_WEATHER_LOCATION_FILE = Path(
+    os.environ.get("HEALTHBRIDGE_WEATHER_FILE", str(BASE_DIR / "weather_location.json"))
+)
+DEFAULT_WEATHER_REFRESH_SEC = int(os.environ.get("HEALTHBRIDGE_WEATHER_REFRESH_SEC", "900"))
 
 
 def utc_now_iso() -> str:
@@ -229,6 +234,7 @@ class HealthBridgeServer(ThreadingHTTPServer):
         api_token: str = "",
         max_body_bytes: int = DEFAULT_MAX_BODY_BYTES,
         calendar_client: CalendarClient | None = None,
+        weather_client: WeatherClient | None = None,
     ) -> None:
         self.db = db
         self.api_token = api_token
@@ -236,6 +242,10 @@ class HealthBridgeServer(ThreadingHTTPServer):
         self.calendar_client = calendar_client or CalendarClient(
             config_file=DEFAULT_CALENDAR_URLS_FILE,
             refresh_seconds=DEFAULT_CALENDAR_REFRESH_SEC,
+        )
+        self.weather_client = weather_client or WeatherClient(
+            config_file=DEFAULT_WEATHER_LOCATION_FILE,
+            refresh_seconds=DEFAULT_WEATHER_REFRESH_SEC,
         )
         super().__init__(server_address, HealthBridgeHandler)
 
@@ -302,8 +312,30 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
                     "syncCount": self.server.db.get_sync_count(),
                     "authRequired": bool(self.server.api_token),
                     "calendarConfigured": self.server.calendar_client.is_configured(),
+                    "weatherConfigured": self.server.weather_client.is_configured(),
                     "serverTime": utc_now_iso(),
                 },
+            )
+            return
+
+        if route == "/api/weather":
+            query = parse_qs(parsed.query)
+            if query.get("demo", ["0"])[0] in ("1", "true", "yes"):
+                self._send_json(HTTPStatus.OK, build_demo_weather())
+                return
+            force = query.get("refresh", ["0"])[0] in ("1", "true", "yes")
+            data = self.server.weather_client.get_weather_data(force_refresh=force)
+            self._send_json(HTTPStatus.OK, data)
+            return
+
+        if route == "/api/weather/location":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            loc = self.server.weather_client.get_location()
+            self._send_json(
+                HTTPStatus.OK,
+                {"ok": True, "configured": loc is not None, "location": loc},
             )
             return
 
@@ -426,6 +458,35 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {"ok": True, "calendars": calendars})
             return
 
+        if route == "/api/weather/location":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            body = self._read_json_object()
+            if body is None:
+                return
+            query_str = str(body.get("query") or "")
+            raw_name = body.get("name")
+            raw_lat = body.get("latitude")
+            raw_lon = body.get("longitude")
+            try:
+                lat_val = float(raw_lat) if raw_lat is not None else None
+                lon_val = float(raw_lon) if raw_lon is not None else None
+                location = self.server.weather_client.set_location(
+                    query=query_str,
+                    name=str(raw_name) if raw_name is not None else None,
+                    latitude=lat_val,
+                    longitude=lon_val,
+                )
+            except (ValueError, TypeError) as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Could not save location: {exc}"})
+                return
+            self._send_json(HTTPStatus.OK, {"ok": True, "configured": True, "location": location})
+            return
+
         if route != "/api/health":
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown path: {parsed.path}"})
             return
@@ -449,9 +510,17 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
         )
 
     def do_DELETE(self) -> None:
-        """Handle DELETE `/api/calendar/sources/<id>` to remove a saved calendar feed."""
+        """Handle DELETE routes for `/api/calendar/sources/<id>` and `/api/weather/location`."""
         parsed = urlparse(self.path)
         route = parsed.path.rstrip("/")
+
+        if route == "/api/weather/location":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            self.server.weather_client.clear_location()
+            self._send_json(HTTPStatus.OK, {"ok": True, "configured": False, "location": None})
+            return
 
         prefix = "/api/calendar/sources/"
         if not route.startswith(prefix):
