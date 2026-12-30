@@ -25,13 +25,21 @@ Palette: **PLA Matte Charcoal (`11101`)** housing with **CF Burgundy Red (`PLA-C
 | <img src="docs/images/android-bridge-light.png" alt="HealthBridge Android Dashboard Light Mode" width="280" /> | <img src="docs/images/android-bridge-dark.png" alt="HealthBridge Android Dashboard Dark Mode" width="280" /> |
 
 ### Raspberry Pi 3 Dashboard — JRP7002 (`1024×600`)
-**Health Dashboard (Button 3 — CF Burgundy & Iridium Gold):**
+**Health Dashboard (Button 3 Toggle 1 — CF Burgundy & Iridium Gold):**
 
 ![HealthBridge JRP7002 Health Dashboard](docs/images/dashboard-jrp7002-burgundy-gold.png)
 
-| Clock Face (Button 2) | Calendar — Today & Week (Button 4) |
+| Clock Face + Live Weather (Button 2) | Workout Plan — Google Sheets (Button 3 Toggle 2) |
 | :---: | :---: |
-| <img src="docs/images/dashboard-jrp7002-clock.png" alt="HealthBridge Clock Face View" width="420" /> | <img src="docs/images/dashboard-jrp7002-calendar.png" alt="HealthBridge Calendar View" width="420" /> |
+| <img src="docs/images/dashboard-jrp7002-clock.png" alt="HealthBridge Clock Face View" width="420" /> | <img src="docs/images/dashboard-jrp7002-workout.png" alt="HealthBridge Workout Plan View" width="420" /> |
+
+| Calendar & Daypart Forecast (Button 4 Toggle 1) | Traffic Map, NWS Alerts & Local News (Button 4 Toggle 2) |
+| :---: | :---: |
+| <img src="docs/images/dashboard-jrp7002-calendar.png" alt="HealthBridge Calendar View" width="420" /> | <img src="docs/images/dashboard-jrp7002-traffic.png" alt="HealthBridge Traffic Map and Alerts View" width="420" /> |
+
+| 3D Printers — Bambu X1C LAN (Button 5 Toggle 1) | Home Server & Network — Docker & Pi-hole (Button 5 Toggle 2) |
+| :---: | :---: |
+| <img src="docs/images/dashboard-jrp7002-printers.png" alt="HealthBridge Bambu X1C Printers View" width="420" /> | <img src="docs/images/dashboard-jrp7002-homelab.png" alt="HealthBridge Home Server and Network View" width="420" /> |
 
 ### All-in-One 3D-Printable Enclosure
 Front-chin 5-key enclosure concept in **PLA Matte Charcoal** with **1× CF Burgundy** (`SW1` — Screen On/Off) and **4× Iridium Gold** (`SW2`–`SW5`) Cherry MX keycaps housing the Raspberry Pi 3 and JRP7002 7" display:
@@ -72,13 +80,15 @@ Parts list for building the all-in-one **Raspberry Pi 3 + JRP7002 7" display** d
 *(Optional: Adafruit `4218` / `1528-4218-ND` round panel-mount USB-C extension if not recessing `#4090` directly into the enclosure wall.)*
 
 ### 5-Switch Raspberry Pi 3 GPIO Pinout (Active-LOW, Internal Pull-Ups)
-| Switch | Assigned Function | Signal | Physical Pin | Common Return |
+Repeated presses on Buttons **3**, **4**, and **5** cycle cleanly between their paired sub-views (indicated by `● ○` / `○ ●` header dots), driven directly by `gpio_buttons.py` → Server-Sent Events (`/api/events`).
+
+| Switch | Assigned Views | Signal | Physical Pin | Common Return |
 | :--- | :--- | :--- | :---: | :--- |
 | **SW1** | Screen On / Off | `GPIO17` | **11** | `GND` (**Pin 14**) |
-| **SW2** | Clock Face | `GPIO27` | **13** | `GND` (**Pin 14**) |
-| **SW3** | Health Dashboard | `GPIO22` | **15** | `GND` (**Pin 14**) |
-| **SW4** | Calendar (Today + Week) | `GPIO23` | **16** | `GND` (**Pin 14**) |
-| **SW5** | 3D Printers (Bambu X1C LAN) | `GPIO24` | **18** | `GND` (**Pin 14**) |
+| **SW2** | Clock Face + Live Current Weather | `GPIO27` | **13** | `GND` (**Pin 14**) |
+| **SW3** | Health Dashboard ⇄ Workout Plan | `GPIO22` | **15** | `GND` (**Pin 14**) |
+| **SW4** | Calendar & Forecast ⇄ Traffic Map, Alerts & News | `GPIO23` | **16** | `GND` (**Pin 14**) |
+| **SW5** | 3D Printers (Bambu X1C) ⇄ Home Server & Network | `GPIO24` | **18** | `GND` (**Pin 14**) |
 
 ![5x Cherry MX Switch Wiring Diagram to Raspberry Pi 3](docs/images/switch-wiring-diagram.png)
 
@@ -108,20 +118,25 @@ Editable SVG/HTML sources for the diagrams are saved in [`docs/source/`](docs/so
   - **Weight & Body Fat**
 - **Android 17 (API 37) ready:** declares and requests `ACCESS_LOCAL_NETWORK` at runtime so LAN calls to `.local` hostnames or local IPs work cleanly.
 - **Sync engine:** manual **Sync Now** button, periodic **WorkManager** background sync with a Doze-resilient `AlarmManager` watchdog (`setAndAllowWhileIdle`), automatic **Wi-Fi Reconnect** catch-up, reboot schedule recovery, and a 25-entry **Sync Log** on the Bridge tab.
-- **Material 3 UI:** three-tab Compose app (**Bridge** dashboard + Sync Log, **Calendars** manager for Google/Outlook/iCloud `.ics` feeds, and **Settings** including Weather Forecast Location and app version `v0.9.0`).
+- **Material 3 UI (`v0.9.3`):** three-tab Compose app (**Bridge** dashboard + Sync Log, **Calendars** manager for Google/Outlook/iCloud `.ics` feeds, and **Settings** including **Weather Forecast Location**, **Traffic Map Zoom (`z9`–`z14`)**, **Workout Plan Google Sheets** sync control, and yearly step goal).
 
 ### Raspberry Pi 3 Webserver & Dashboard (`raspberry-pi/`)
-- **Zero-dependency Python 3 server** (`http.server` + `sqlite3` + custom `.ics` parser in `calendar_ics.py` + Open-Meteo client in `weather_client.py` + stdlib TLS MQTT Bambu client in `bambu_client.py`, ~20 MB RAM — no `pip` installs required).
-- **SQLite storage** in WAL mode, auto-pruned to the latest 200 sync snapshots to protect microSD cards.
-- **Offline-friendly `1024×600` multi-view dashboard** (`v0.9.0`) tailored for the non-touch **JRP7002** display (keys `1`–`5` mirror the 5 Cherry MX switches):
+- **Zero-dependency Python 3 server (`v0.9.4`)** (~20–30 MB RAM — no `pip` installs required):
+  - `server.py` (`ThreadingHTTPServer` + SQLite WAL store, auto-pruned to 200 syncs)
+  - `calendar_ics.py` (RFC 5545 `.ics` parser with recurrence expansion) & `weather_client.py` (Open-Meteo forecast + sunrise/sunset)
+  - `workout_client.py` (Google Sheets calendar-grid CSV parser for Today's session, Next Workout, 7-day strip, and Big Three totals)
+  - `local_brief_client.py` (NWS `api.weather.gov` alerts, Open-Meteo US AQI, RAM-cached TomTom dark Traffic Flow/Incidents proxy with highway priority & zero-key RSS fallback, and Local News RSS)
+  - `bambu_client.py` (stdlib TLS MQTT + on-demand `ffmpeg` RTSPS camera snapshots for dual Bambu Lab X1C + AMS / AMS 2 Pro)
+  - `homelab_client.py` & `homelab_agent.py` (Ubuntu CPU/RAM/Disk/Temp + Docker status, LAN/WAN ping latency & uptime sparklines, and Pi-hole v6 HTTPS telemetry)
+  - `gpio_buttons.py` (active-LOW physical Cherry MX listener via `gpiozero` / `RPi.GPIO` with 180 ms debounce pushing live button events over Server-Sent Events `/api/events`)
+- **Offline-friendly `1024×600` multi-view dashboard** tailored for the non-touch **JRP7002** display (keys `1`–`5`, physical Cherry MX switches, and `POST /api/buttons/<1-5>` all drive the same view controller):
   - **Button 1:** Screen On / Off blackout overlay
   - **Button 2:** Full-screen minimalist **Clock Face** with live current weather pill
-  - **Button 3:** Zero-scroll **Health Dashboard** (imperial `mi` / `lbs`) with live clock, 3×2 KPI cards, inline SVG Heart Rate Trend & Steps by Hour charts, sleep stages bar with Sleep/Wake times, and **Accumulated Steps (YTD)** progress toward a configurable yearly goal
-  - **Button 4:** **Calendar & Forecast View** combining Today's auto-scrolling schedule (with live `NOW` highlight, minimalist sunrise/sunset times, 4-part daypart forecast strip, and per-event hourly weather badges) and a 7-day week overview with daily forecasts
-  - **Button 5:** **3D Printers (Bambu Lab X1C LAN)** dual-printer status showing live nozzle/bed/chamber & AMS/AMS 2 Pro temps/humidity, current/last print progress & layers, AMS filament colors & RFID remaining `%`, and on-demand static RTSPS camera snapshots
-  - Auto-refreshes health every 30s, calendars every 5m, weather every 15m, and printers every 5s while active (`R` forces refresh; `D` toggles Demo Mode)
-- Optional Bearer token auth via `HEALTHBRIDGE_TOKEN`.
-- Ready-to-use `systemd` unit (`healthbridge.service`) for auto-start on boot.
+  - **Button 3 (Cycles):** **Health Dashboard** (`mi`/`lbs`, 3×2 KPI cards, SVG Heart Rate & Hourly Steps charts, Sleep/Wake times, YTD Step Goal) ⇄ **Workout Plan** (Google Sheets Today + Next Workout + Weekly Strip & Big Three progress, with slow auto-scroll)
+  - **Button 4 (Cycles):** **Calendar & Forecast** (auto-scrolling Today schedule with live `NOW` highlight, sunrise/sunset, 4-part daypart & per-event hourly forecast, 7-day outlook) ⇄ **Traffic & Alerts** (Esri Dark Gray Canvas map + live TomTom dark traffic flow & construction overlays, NWS alerts & US AQI banner, highway-prioritized incidents, and Local News)
+  - **Button 5 (Cycles):** **3D Printers** (dual Bambu Lab X1C temps, print progress, AMS filaments & RFID `%`, RTSPS snapshots) ⇄ **Home Server & Network** (Ubuntu metrics, auto-scrolling Docker container health, LAN/WAN latency & uptime bars, Pi-hole v6 blocking stats)
+  - Pauses hidden-view polling and auto-scroll automatically when switched away or Screen Off (`R` forces refresh; `D` toggles Demo Mode)
+- Optional Bearer token auth via `HEALTHBRIDGE_TOKEN` and ready-to-use `systemd` unit (`healthbridge.service`).
 
 ---
 
@@ -165,10 +180,20 @@ Open `http://raspberrypi.local:8000/` in a browser, or launch Chromium in kiosk 
 | `GET / POST / DELETE /api/calendar/sources` | Bearer token (if set) | List, add, or remove Google / Outlook / iCloud `.ics` feeds from the Android app |
 | `GET /api/weather` | None | Current weather, 4-part daypart & 24h hourly forecast, sunrise/sunset, and 7-day Open-Meteo outlook (`?refresh=1`, `?demo=1`) |
 | `GET / POST / DELETE /api/weather/location` | Bearer token (if set) | Read, geocode/save, or clear the Pi's weather forecast location |
+| `GET /api/workout` | None | Parsed Google Sheets Today + Next Workout, 7-day strip, and Big Three totals (`?refresh=1`, `?demo=1`) |
+| `GET / POST / DELETE /api/workout/config` | Bearer token (if set) | Read (redacted), save, or clear Google Sheets workout config in `workout_config.json` |
+| `GET /api/local-brief` | None | NWS weather/safety alerts, US AQI, map config, highway-prioritized traffic incidents, and local news (`?refresh=1`, `?demo=1`) |
+| `GET /api/traffic/tile/{flow\|incidents}/{z}/{x}/{y}.png` | None | RAM-cached server-side TomTom dark traffic flow / incident tile proxy |
+| `GET / POST / DELETE /api/traffic/config` | Bearer token (if set) | Read (redacted), save zoom (`9`–`14`) / TomTom API key, or clear `traffic_config.json` |
 | `GET /api/printers` | None | Live Bambu Lab LAN telemetry (temps, job progress, AMS filaments; `?demo=1`) |
 | `GET /api/printers/<id>/snapshot.jpg` | None | Cached on-demand X1C RTSPS JPEG camera snapshot |
 | `GET / POST / DELETE /api/printers/config` | Bearer token (if set) | List (redacted), register, or remove Bambu LAN printers in `bambu_printers.json` |
-| `GET /healthz` | None | Lightweight server health & version (`v0.9.0`) probe |
+| `GET /api/homelab` | None | Ubuntu server stats, Docker containers, LAN/WAN ping history, and Pi-hole v6 metrics (`?refresh=1`, `?demo=1`) |
+| `GET / POST /api/homelab/config` | Bearer token (if set) | Read (redacted) or save Homelab & Pi-hole config in `homelab_config.json` |
+| `GET /api/events` | None | Server-Sent Events (SSE) stream pushing physical GPIO / API button presses to the dashboard |
+| `GET /api/buttons` | None | Live GPIO listener status (`gpioActive`, `backend`, pin map, SSE subscriber count) |
+| `POST /api/buttons/<1-5>` | Bearer token (if set) | Simulate a physical Cherry MX button press (`1`–`5`) over `/api/events` |
+| `GET /healthz` | None | Lightweight server health, feature flags, GPIO state, and version (`v0.9.4`) probe |
 
 ---
 

@@ -2,7 +2,7 @@
 
 Current pre-1.0 versions:
 - **Android App:** `v0.9.3` (`app/build.gradle.kts`, version callout in **Settings**, includes Workout Plan + Traffic Map Zoom controls)
-- **Raspberry Pi Server & Dashboard:** `v0.9.3` (`raspberry-pi/server.py`, `raspberry-pi/static/index.html`, `/healthz`)
+- **Raspberry Pi Server & Dashboard:** `v0.9.4` (`raspberry-pi/server.py`, `raspberry-pi/static/index.html`, `/healthz`)
 
 ---
 
@@ -15,7 +15,7 @@ Repeated presses on buttons with multiple views cycle cleanly between sub-views 
 | **1** (`GPIO17`, Pin 11) | CF Burgundy | Screen On / Off blackout overlay | — |
 | **2** (`GPIO27`, Pin 13) | Iridium Gold | Clock Face + Live Current Weather | *(Optional future weather radar)* |
 | **3** (`GPIO22`, Pin 15) | Iridium Gold | Health Dashboard (Today + YTD Steps, `mi`/`lbs`, Sleep/Wake times) | **Implemented (`v0.9.2`):** Workout Plan *(Google Sheets Today + Next Workout + Week & Big Three)* |
-| **4** (`GPIO23`, Pin 16) | Iridium Gold | Calendar + 4-Part Daypart & Per-Event Hourly Forecast + Sunrise/Sunset + Auto-Scroll | **Implemented (`v0.9.3`):** Traffic & Alerts *(Dark Traffic & Construction Map + Condensed Incidents + NWS Alerts & US AQI)* |
+| **4** (`GPIO23`, Pin 16) | Iridium Gold | Calendar + 4-Part Daypart & Per-Event Hourly Forecast + Sunrise/Sunset + Auto-Scroll | **Implemented (`v0.9.3`):** Traffic & Alerts *(Dark Traffic & Construction Map + Highway Incidents + Local News + NWS Alerts & US AQI)* |
 | **5** (`GPIO24`, Pin 18) | Iridium Gold | 3D Printers *(2× Bambu Lab X1C LAN MQTT + AMS / AMS 2 Pro + RTSPS snapshots)* | **Implemented (`v0.9.1`):** Home Server & Network *(Ubuntu agent + Docker + LAN/WAN uptime & latency + Pi-hole v6 HTTPS)* |
 
 ---
@@ -30,12 +30,12 @@ Repeated presses on buttons with multiple views cycle cleanly between sub-views 
 ### 2. Button 4 Toggle — Traffic Map, Construction & Safety Alerts (`v0.9.3`) — Completed
 - [x] Reuses the Android app's **Weather Forecast Location** (`weather_location.json`) automatically for dark map centering, NWS alerts, US AQI, and traffic incidents.
 - [x] Built zero-dependency Esri Dark Gray Canvas tile map + server-side RAM-cached TomTom dark Traffic Flow (`relative0-dark`), Incidents (`s0-dark`), and Incidents v5 JSON proxy (`/api/traffic/tile/...`, `/api/traffic/config`, with automatic zero-key RSS fallback).
-- [x] Converted `BUTTON_MAP[4]` to `action: "cycle"` (`["calendar", "local"]`) with `● ○ 4` / `○ ● 4` header dots and condensed auto-scrolling Traffic & Construction panel.
+- [x] Converted `BUTTON_MAP[4]` to `action: "cycle"` (`["calendar", "local"]`) with `● ○ 4` / `○ ● 4` header dots, highway-prioritized incidents, stacked Local News, and Android Settings zoom control.
 
 ### 3. Hardware & Physical Switch Integration (`v1.0.0` Prep)
-- [ ] Complete enclosure assembly & internal wiring per [`docs/images/switch-wiring-diagram.png`](docs/images/switch-wiring-diagram.png) and [`docs/images/power-wiring-diagram.png`](docs/images/power-wiring-diagram.png).
-- [ ] Wire physical Cherry MX GPIO button listener (active-LOW on Pins 11, 13, 15, 16, 18 with Pin 14 common GND) → Server-Sent Events (`/api/events`) calling `window.healthBridgeControls.pressButton(n)` in `index.html`.
+- [x] Wired physical Cherry MX GPIO button listener (`raspberry-pi/gpio_buttons.py`, active-LOW on Pins 11, 13, 15, 16, 18 with Pin 14 common GND + 180 ms debounce) → Server-Sent Events (`/api/events`) + remote test trigger (`POST /api/buttons/<1-5>`) calling `pressButton(n)` in `index.html` (`v0.9.4`).
 - [x] Enabled `LAN Only Liveview` on both X1C printers and installed `ffmpeg` on the Raspberry Pi for static camera snapshots on Button 5.
+- [ ] Complete enclosure assembly & internal wiring per [`docs/images/switch-wiring-diagram.png`](docs/images/switch-wiring-diagram.png) and [`docs/images/power-wiring-diagram.png`](docs/images/power-wiring-diagram.png).
 - [ ] Confirm overnight Android background sync (`SyncAlarmReceiver` Doze watchdog + `HealthSyncWorker` OS `stopReason` logging) over several days.
 
 ---

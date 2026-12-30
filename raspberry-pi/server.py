@@ -13,6 +13,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+import queue
 import signal
 import sqlite3
 import sys
@@ -26,6 +27,7 @@ from urllib.parse import parse_qs, urlparse
 
 from bambu_client import BambuManager, build_demo_printers
 from calendar_ics import CalendarClient, build_demo_calendar
+from gpio_buttons import ButtonEventBroker, DEFAULT_GPIO_ENABLED, GpioButtonListener
 from homelab_client import HomelabManager, build_demo_homelab
 from local_brief_client import LocalBriefClient, build_demo_local_brief
 from weather_client import WeatherClient, build_demo_weather
@@ -35,7 +37,7 @@ BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
 # Semantic pre-1.0 release identifier surfaced on /healthz and verified by the dashboard UI.
-APP_VERSION = "0.9.3"
+APP_VERSION = "0.9.4"
 
 # Runtime configuration loaded from environment variables (see healthbridge.service).
 DEFAULT_HOST = os.environ.get("HEALTHBRIDGE_HOST", "0.0.0.0")
@@ -260,6 +262,9 @@ class HealthBridgeServer(ThreadingHTTPServer):
         homelab_manager: HomelabManager | None = None,
         workout_client: WorkoutClient | None = None,
         local_brief_client: LocalBriefClient | None = None,
+        button_broker: ButtonEventBroker | None = None,
+        gpio_listener: GpioButtonListener | None = None,
+        gpio_enabled: bool = DEFAULT_GPIO_ENABLED,
     ) -> None:
         self.db = db
         self.api_token = api_token
@@ -286,6 +291,11 @@ class HealthBridgeServer(ThreadingHTTPServer):
             weather_client=self.weather_client,
             config_file=DEFAULT_TRAFFIC_CONFIG_FILE,
             refresh_seconds=DEFAULT_LOCAL_BRIEF_REFRESH_SEC,
+        )
+        self.button_broker = button_broker or ButtonEventBroker()
+        self.gpio_listener = gpio_listener or GpioButtonListener(
+            broker=self.button_broker,
+            enabled=gpio_enabled,
         )
         super().__init__(server_address, HealthBridgeHandler)
 
@@ -335,6 +345,44 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
         provided = auth_header[7:].strip()
         return hmac.compare_digest(provided, expected)
 
+    def _stream_button_events(self) -> None:
+        """Keep-alive Server-Sent Events (SSE) stream pushing physical/API button presses to Chromium."""
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "keep-alive")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+
+        q = self.server.button_broker.subscribe()
+        try:
+            ready = json.dumps(
+                {
+                    "version": APP_VERSION,
+                    "gpioActive": self.server.gpio_listener.active,
+                    "gpioBackend": self.server.gpio_listener.backend,
+                }
+            )
+            self.wfile.write(f"event: ready\ndata: {ready}\n\n".encode("utf-8"))
+            self.wfile.flush()
+
+            while True:
+                try:
+                    event = q.get(timeout=20.0)
+                except queue.Empty:
+                    self.wfile.write(b": keepalive\n\n")
+                    self.wfile.flush()
+                    continue
+                if event is None:
+                    break
+                payload = json.dumps(event)
+                self.wfile.write(f"event: button\ndata: {payload}\n\n".encode("utf-8"))
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+            pass
+        finally:
+            self.server.button_broker.unsubscribe(q)
+
     def do_GET(self) -> None:
         """Handle GET routes: `/`, `/healthz`, `/api/health*`, and `/api/calendar`."""
         parsed = urlparse(self.path)
@@ -359,9 +407,19 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
                     "workoutConfigured": self.server.workout_client.is_configured(),
                     "localBriefConfigured": self.server.local_brief_client.is_configured(),
                     "trafficMapConfigured": self.server.local_brief_client.has_tomtom_key(),
+                    "gpioActive": self.server.gpio_listener.active,
+                    "gpioBackend": self.server.gpio_listener.backend,
                     "serverTime": utc_now_iso(),
                 },
             )
+            return
+
+        if route == "/api/buttons":
+            self._send_json(HTTPStatus.OK, self.server.gpio_listener.get_status())
+            return
+
+        if route == "/api/events":
+            self._stream_button_events()
             return
 
         if route == "/api/local-brief":
@@ -766,6 +824,28 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {"ok": True, "printers": printers})
             return
 
+        button_prefix = "/api/buttons/"
+        if route.startswith(button_prefix):
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            raw_num = route[len(button_prefix) :].strip()
+            try:
+                btn_num = int(raw_num)
+                event = self.server.button_broker.emit(btn_num, source="api", bypass_debounce=True)
+            except ValueError:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Button must be an integer 1..5"})
+                return
+            self._send_json(
+                HTTPStatus.OK,
+                {
+                    "ok": True,
+                    "event": event,
+                    "subscribers": self.server.button_broker.subscriber_count(),
+                },
+            )
+            return
+
         if route != "/api/health":
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown path: {parsed.path}"})
             return
@@ -875,13 +955,21 @@ def main() -> None:
     signal.signal(signal.SIGTERM, _shutdown)
 
     auth_mode = "Bearer token enabled" if DEFAULT_TOKEN else "Open LAN (no token)"
+    gpio_mode = (
+        f"{server.gpio_listener.backend} (pins 11,13,15,16,18)"
+        if server.gpio_listener.active
+        else f"inactive ({server.gpio_listener.backend})"
+    )
     print(f"HealthBridge server listening on http://{DEFAULT_HOST}:{DEFAULT_PORT}")
     print(f"Dashboard: http://raspberrypi.local:{DEFAULT_PORT}/")
     print(f"Ingest:    POST http://raspberrypi.local:{DEFAULT_PORT}/api/health ({auth_mode})")
+    print(f"Buttons:   GPIO {gpio_mode} • SSE /api/events")
     print(f"Database:  {DEFAULT_DB_PATH}")
     try:
         server.serve_forever()
     finally:
+        server.gpio_listener.close()
+        server.button_broker.close()
         server.homelab_manager.close()
         server.bambu_manager.close()
         server.server_close()

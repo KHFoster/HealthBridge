@@ -20,6 +20,7 @@ from bambu_client import (
     normalize_bambu_state,
 )
 from calendar_ics import CalendarClient, parse_ics_to_window
+from gpio_buttons import ButtonEventBroker
 from homelab_client import HomelabManager, parse_pihole_v6_summary, parse_ping_latency_ms
 from local_brief_client import (
     LocalBriefClient,
@@ -82,6 +83,7 @@ class HealthBridgeServerTest(unittest.TestCase):
             homelab_manager=self.homelab_manager,
             workout_client=self.workout_client,
             local_brief_client=self.local_brief_client,
+            gpio_enabled=False,
         )
         port = self.server.server_address[1]
         self.base_url = f"http://127.0.0.1:{port}"
@@ -90,6 +92,8 @@ class HealthBridgeServerTest(unittest.TestCase):
 
     def tearDown(self) -> None:
         """Shut down the test HTTP server, close SQLite, and delete the temp directory."""
+        self.server.gpio_listener.close()
+        self.server.button_broker.close()
         self.server.homelab_manager.close()
         self.server.bambu_manager.close()
         self.server.shutdown()
@@ -1119,6 +1123,77 @@ class BambuClientTest(HealthBridgeServerTest):
             cleared = json.loads(resp.read().decode("utf-8"))
             self.assertTrue(cleared["ok"])
             self.assertFalse(cleared["configured"])
+
+    def test_buttons_sse_and_debounce(self) -> None:
+        """Verify ButtonEventBroker debounce, /api/buttons status, POST /api/buttons/<n>, and /api/events SSE."""
+        # 1. Per-button debounce suppresses rapid bounce within 180ms, allows other buttons or later press
+        broker = ButtonEventBroker(debounce_seconds=0.18)
+        self.assertIsNotNone(broker.emit(3, source="gpio", now_mono=10.00))
+        self.assertIsNone(broker.emit(3, source="gpio", now_mono=10.05))  # bounced
+        self.assertIsNotNone(broker.emit(4, source="gpio", now_mono=10.06))  # different button ok
+        self.assertIsNotNone(broker.emit(3, source="gpio", now_mono=10.25))  # past debounce window
+        self.assertEqual(broker.stats()["pressCount"], 3)
+        broker.close()
+
+        # 2. /api/buttons & /healthz report pin map and safe disabled state in test mode
+        with urlopen(f"{self.base_url}/api/buttons") as resp:
+            btn_status = json.loads(resp.read().decode("utf-8"))
+            self.assertFalse(btn_status["gpioActive"])
+            self.assertEqual(btn_status["pins"], {"1": 17, "2": 27, "3": 22, "4": 23, "5": 24})
+
+        # 3. Auth-gated POST /api/buttons/<1-5>
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(Request(f"{self.base_url}/api/buttons/4", method="POST"))
+        self.assertEqual(ctx.exception.code, 401)
+
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(
+                Request(
+                    f"{self.base_url}/api/buttons/9",
+                    method="POST",
+                    headers={"Authorization": "Bearer secret-token"},
+                )
+            )
+        self.assertEqual(ctx.exception.code, 400)
+
+        # 4. Real SSE stream receives `ready` and live `button` events pushed via POST /api/buttons/4
+        ready_seen = threading.Event()
+        received: list[dict] = []
+
+        def _consume_sse() -> None:
+            with urlopen(f"{self.base_url}/api/events", timeout=5) as stream:
+                event_type = ""
+                for raw_line in stream:
+                    line = raw_line.decode("utf-8").strip()
+                    if line.startswith("event:"):
+                        event_type = line.split(":", 1)[1].strip()
+                    elif line.startswith("data:"):
+                        payload = json.loads(line.split(":", 1)[1].strip())
+                        if event_type == "ready":
+                            ready_seen.set()
+                        elif event_type == "button":
+                            received.append(payload)
+                            return
+
+        sse_thread = threading.Thread(target=_consume_sse, daemon=True)
+        sse_thread.start()
+        self.assertTrue(ready_seen.wait(timeout=3.0), "SSE stream did not emit ready frame")
+
+        trigger_req = Request(
+            f"{self.base_url}/api/buttons/4",
+            method="POST",
+            headers={"Authorization": "Bearer secret-token"},
+        )
+        with urlopen(trigger_req) as resp:
+            res = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["event"]["button"], 4)
+            self.assertGreaterEqual(res["subscribers"], 1)
+
+        sse_thread.join(timeout=3.0)
+        self.assertEqual(len(received), 1)
+        self.assertEqual(received[0]["button"], 4)
+        self.assertEqual(received[0]["source"], "api")
 
 
 if __name__ == "__main__":

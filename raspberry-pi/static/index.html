@@ -3080,7 +3080,7 @@
 
     <footer>
       <span id="footerLeft">Auto-refresh every 30s • Press 3 for Workout</span>
-      <span id="footerRight">JRP7002 • 1024×600 • Local Pi Server • v0.9.2</span>
+      <span id="footerRight">JRP7002 • 1024×600 • Local Pi Server • v0.9.4</span>
     </footer>
   </div>
 
@@ -3229,7 +3229,7 @@
 
     <footer>
       <span id="woFooterLeft">Google Sheets • Auto-refresh 10m • Press 3 for Health • D for demo</span>
-      <span id="woFooterRight">JRP7002 • 1024×600 • Workout Plan • v0.9.2</span>
+      <span id="woFooterRight">JRP7002 • 1024×600 • Workout Plan • v0.9.4</span>
     </footer>
   </div>
 
@@ -3254,7 +3254,7 @@
         <span id="clockWeatherSub" class="clock-weather-sub">—</span>
       </div>
     </div>
-    <span id="clockVersion" style="position:fixed;bottom:10px;right:16px;font-size:0.65rem;color:var(--muted);opacity:0.35;font-variant-numeric:tabular-nums;">v0.9.0</span>
+    <span id="clockVersion" style="position:fixed;bottom:10px;right:16px;font-size:0.65rem;color:var(--muted);opacity:0.35;font-variant-numeric:tabular-nums;">v0.9.4</span>
   </section>
 
   <!-- Button 4: Google Calendar view (Today + Whole Week) -->
@@ -3324,7 +3324,7 @@
 
     <footer>
       <span id="calFooterLeft">Auto-refresh every 5m • Press 4 for Traffic &amp; Alerts • D for demo</span>
-      <span id="calFooterRight">JRP7002 • 1024×600 • Calendar &amp; Forecast • v0.9.3</span>
+      <span id="calFooterRight">JRP7002 • 1024×600 • Calendar &amp; Forecast • v0.9.4</span>
     </footer>
   </div>
 
@@ -3424,7 +3424,7 @@
 
     <footer>
       <span id="localFooterLeft">Auto-refresh every 10m • Press 4 for Calendar • D for demo</span>
-      <span id="localFooterRight">JRP7002 • 1024×600 • Traffic &amp; Alerts • v0.9.3</span>
+      <span id="localFooterRight">JRP7002 • 1024×600 • Traffic &amp; Alerts • v0.9.4</span>
     </footer>
   </div>
 
@@ -3474,7 +3474,7 @@
 
     <footer>
       <span id="printersFooterLeft">Live LAN MQTT • Snapshot every 10s • Press 5 for Server • D for demo</span>
-      <span id="printersFooterRight">JRP7002 • 1024×600 • Bambu X1C LAN • v0.9.1</span>
+      <span id="printersFooterRight">JRP7002 • 1024×600 • Bambu X1C LAN • v0.9.4</span>
     </footer>
   </div>
 
@@ -3559,7 +3559,7 @@
 
     <footer>
       <span id="hlFooterLeft">Live LAN Probe • Press 5 for Printers • D for demo</span>
-      <span id="hlFooterRight">JRP7002 • 1024×600 • Homelab &amp; Network • v0.9.1</span>
+      <span id="hlFooterRight">JRP7002 • 1024×600 • Homelab &amp; Network • v0.9.4</span>
     </footer>
   </div>
 
@@ -3571,7 +3571,7 @@
 
   <script>
     // Pre-1.0 dashboard UI version; cross-checked against /healthz so partial Pi deploys stand out.
-    const DASHBOARD_VERSION = "0.9.3";
+    const DASHBOARD_VERSION = "0.9.4";
 
     // Poll intervals: 30s Health, 10m Workout, 5m Calendar, 10m Local Brief, 15m Weather, 5s Printers, 15s Homelab (only when active).
     const REFRESH_MS = 30000;
@@ -6625,8 +6625,50 @@
       setView("health");
     }
 
-    // Kick off 1s clock updates (skipped while screen is off), 30s health, 10m workout (when visible),
-    // 5m calendar, 10m local brief (when visible), 15m weather, 5s printers (only when visible), and 15s homelab (only when visible).
+    /** Subscribe to Raspberry Pi GPIO / remote button presses over Server-Sent Events (`/api/events`). */
+    let buttonEventSource = null;
+    let buttonReconnectTimer = null;
+
+    function connectButtonEventStream() {
+      if (typeof EventSource === "undefined") return;
+      if (buttonEventSource) {
+        try { buttonEventSource.close(); } catch (_err) {}
+        buttonEventSource = null;
+      }
+      const es = new EventSource("/api/events");
+      buttonEventSource = es;
+
+      es.addEventListener("button", (e) => {
+        try {
+          const payload = JSON.parse(e.data);
+          const btn = Number(payload && payload.button);
+          if (btn >= 1 && btn <= 5) {
+            pressButton(btn);
+          }
+        } catch (_err) {
+          // Ignore malformed event frames
+        }
+      });
+
+      es.onerror = () => {
+        if (es.readyState === EventSource.CLOSED) {
+          buttonEventSource = null;
+          if (buttonReconnectTimer) clearTimeout(buttonReconnectTimer);
+          buttonReconnectTimer = setTimeout(connectButtonEventStream, 5000);
+        }
+      };
+    }
+
+    window.addEventListener("beforeunload", () => {
+      if (buttonEventSource) {
+        try { buttonEventSource.close(); } catch (_err) {}
+      }
+    });
+
+    // Kick off 1s clock updates (skipped while screen is off), SSE physical button stream, 30s health,
+    // 10m workout (when visible), 5m calendar, 10m traffic & alerts (when visible), 15m weather,
+    // 5s printers (only when visible), and 15s homelab (only when visible).
+    connectButtonEventStream();
     updateClock();
     setInterval(() => {
       if (!screenOff) updateClock();
