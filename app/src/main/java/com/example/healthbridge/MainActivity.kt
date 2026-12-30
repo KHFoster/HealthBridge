@@ -84,6 +84,8 @@ class MainActivity : ComponentActivity() {
                     onLoadWeatherLocation = viewModel::loadWeatherLocation,
                     onSaveWeatherLocation = viewModel::saveWeatherLocation,
                     onClearWeatherLocation = viewModel::clearWeatherLocation,
+                    onLoadTrafficMapConfig = viewModel::loadTrafficMapConfig,
+                    onSaveTrafficMapZoom = viewModel::saveTrafficMapZoom,
                     onLoadWorkoutConfig = viewModel::loadWorkoutConfig,
                     onSaveWorkoutConfig = viewModel::saveWorkoutConfig,
                     onRefreshWorkout = viewModel::refreshWorkoutOnPi,

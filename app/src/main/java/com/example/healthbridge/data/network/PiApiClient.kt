@@ -4,8 +4,11 @@ import com.example.healthbridge.data.model.AddCalendarSourceRequest
 import com.example.healthbridge.data.model.CalendarSource
 import com.example.healthbridge.data.model.CalendarSourcesResponse
 import com.example.healthbridge.data.model.HealthPayload
+import com.example.healthbridge.data.model.SetTrafficMapZoomRequest
 import com.example.healthbridge.data.model.SetWeatherLocationRequest
 import com.example.healthbridge.data.model.SetWorkoutConfigRequest
+import com.example.healthbridge.data.model.TrafficMapConfig
+import com.example.healthbridge.data.model.TrafficMapConfigResponse
 import com.example.healthbridge.data.model.WeatherLocation
 import com.example.healthbridge.data.model.WeatherLocationResponse
 import com.example.healthbridge.data.model.WorkoutConfig
@@ -93,6 +96,20 @@ sealed class WorkoutPreviewResult {
         val message: String,
         val statusCode: Int? = null
     ) : WorkoutPreviewResult()
+}
+
+/**
+ * Outcome of a traffic map config read/update request against `/api/traffic/config` on the Pi.
+ */
+sealed class TrafficMapConfigResult {
+    /** Request succeeded and returned the redacted traffic map configuration (zoom & provider). */
+    data class Success(val config: TrafficMapConfig) : TrafficMapConfigResult()
+
+    /** Request failed due to auth rejection, incompatible Pi server version, or network error. */
+    data class Failure(
+        val message: String,
+        val statusCode: Int? = null
+    ) : TrafficMapConfigResult()
 }
 
 /**
@@ -627,6 +644,78 @@ class PiApiClient(
             WorkoutConfigResult.Failure("Unexpected server response: ${e.message ?: "invalid JSON"}")
         } catch (e: IOException) {
             WorkoutConfigResult.Failure("Cannot reach Raspberry Pi: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    /** Derives the Raspberry Pi's `/api/traffic/config` URL from [serverUrl]. */
+    fun resolveTrafficConfigUrl(serverUrl: String): String? {
+        val parsed = serverUrl.trim().toHttpUrlOrNull() ?: return null
+        return parsed.newBuilder()
+            .encodedPath("/api/traffic/config")
+            .query(null)
+            .fragment(null)
+            .build()
+            .toString()
+    }
+
+    /** Fetches the saved traffic map zoom & provider metadata from `GET /api/traffic/config`. */
+    suspend fun fetchTrafficMapConfig(
+        serverUrl: String,
+        apiToken: String
+    ): TrafficMapConfigResult = withContext(Dispatchers.IO) {
+        val targetUrl = resolveTrafficConfigUrl(serverUrl)
+            ?: return@withContext TrafficMapConfigResult.Failure(
+                "Invalid Server URL. Enter an http:// or https:// URL first."
+            )
+        val request = buildAuthedRequest(targetUrl, apiToken).get().build()
+        executeTrafficMapConfigCall(request)
+    }
+
+    /** Saves a new traffic map zoom level (`9..14`) to `POST /api/traffic/config`, preserving any saved API key. */
+    suspend fun saveTrafficMapZoom(
+        serverUrl: String,
+        apiToken: String,
+        zoom: Int
+    ): TrafficMapConfigResult = withContext(Dispatchers.IO) {
+        val targetUrl = resolveTrafficConfigUrl(serverUrl)
+            ?: return@withContext TrafficMapConfigResult.Failure(
+                "Invalid Server URL. Enter an http:// or https:// URL first."
+            )
+        val bodyJson = json.encodeToString(
+            SetTrafficMapZoomRequest.serializer(),
+            SetTrafficMapZoomRequest(zoom = zoom.coerceIn(9, 14))
+        )
+        val request = buildAuthedRequest(targetUrl, apiToken)
+            .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        executeTrafficMapConfigCall(request)
+    }
+
+    private fun executeTrafficMapConfigCall(request: Request): TrafficMapConfigResult {
+        return try {
+            httpClient.newCall(request).execute().use { response ->
+                val code = response.code
+                val rawBody = response.body.string()
+                if (response.isSuccessful) {
+                    val parsed = json.decodeFromString(TrafficMapConfigResponse.serializer(), rawBody)
+                    TrafficMapConfigResult.Success(parsed.toConfig())
+                } else {
+                    val serverError = runCatching {
+                        json.decodeFromString(TrafficMapConfigResponse.serializer(), rawBody).error
+                    }.getOrNull()
+                    val msg = when {
+                        !serverError.isNullOrBlank() -> serverError
+                        code == 401 || code == 403 -> "Auth rejected (HTTP $code). Check your Bearer token."
+                        code == 404 -> "Pi server needs the v0.9.3 traffic map update (HTTP 404)."
+                        else -> "Server returned HTTP $code"
+                    }
+                    TrafficMapConfigResult.Failure(message = msg, statusCode = code)
+                }
+            }
+        } catch (e: SerializationException) {
+            TrafficMapConfigResult.Failure("Unexpected server response: ${e.message ?: "invalid JSON"}")
+        } catch (e: IOException) {
+            TrafficMapConfigResult.Failure("Cannot reach Raspberry Pi: ${e.message ?: e.javaClass.simpleName}")
         }
     }
 

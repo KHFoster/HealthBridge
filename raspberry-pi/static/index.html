@@ -2444,6 +2444,478 @@
       transition: width 0.35s ease;
     }
 
+    /* =====================================================================
+       Button 4 (Toggle 2): Local Brief (NWS Alerts + AQI, Traffic, News)
+       ===================================================================== */
+    main.local-layout {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 10px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .local-alerts-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-height: 0;
+    }
+
+    .local-alerts-card.has-severe {
+      border-color: rgba(201, 59, 75, 0.65);
+      background: linear-gradient(135deg, rgba(201, 59, 75, 0.14), var(--surface) 60%);
+    }
+
+    .local-alerts-card.has-advisory {
+      border-color: rgba(200, 176, 151, 0.45);
+      background: linear-gradient(135deg, rgba(200, 176, 151, 0.1), var(--surface) 60%);
+    }
+
+    .local-aqi-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-transform: none;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .local-aqi-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--muted);
+    }
+
+    .local-aqi-dot.good { background: #6bc98c; }
+    .local-aqi-dot.moderate { background: #c8b097; }
+    .local-aqi-dot.sensitive { background: #e09b4a; }
+    .local-aqi-dot.unhealthy { background: var(--burgundy); }
+    .local-aqi-dot.hazardous { background: #ff4d63; box-shadow: 0 0 6px rgba(255, 77, 99, 0.7); }
+
+    .local-all-clear {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 10px;
+      border-radius: 9px;
+      background: rgba(107, 201, 140, 0.09);
+      border: 1px solid rgba(107, 201, 140, 0.28);
+      font-size: 0.77rem;
+      color: var(--text);
+    }
+
+    .local-all-clear-badge {
+      font-size: 0.64rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #6bc98c;
+      background: rgba(107, 201, 140, 0.16);
+      padding: 2px 7px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .local-alerts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 8px;
+    }
+
+    .local-alert-item {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      min-width: 0;
+    }
+
+    .local-alert-item.severe {
+      border-left-color: var(--burgundy);
+      background: rgba(201, 59, 75, 0.13);
+      border-color: rgba(201, 59, 75, 0.35);
+    }
+
+    .local-alert-item.moderate {
+      border-left-color: var(--amber);
+      background: rgba(224, 155, 74, 0.11);
+      border-color: rgba(224, 155, 74, 0.3);
+    }
+
+    .local-alert-item.advisory {
+      border-left-color: var(--accent-strong);
+      background: rgba(200, 176, 151, 0.1);
+      border-color: rgba(200, 176, 151, 0.3);
+    }
+
+    .local-alert-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .local-alert-event {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .local-alert-sev {
+      font-size: 0.6rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      background: rgba(200, 176, 151, 0.18);
+      color: var(--accent-strong);
+    }
+
+    .local-alert-item.severe .local-alert-sev {
+      background: rgba(201, 59, 75, 0.25);
+      color: #ff8e99;
+    }
+
+    .local-alert-item.moderate .local-alert-sev {
+      background: rgba(224, 155, 74, 0.22);
+      color: #f3bd78;
+    }
+
+    .local-alert-headline {
+      font-size: 0.72rem;
+      color: var(--text-soft);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .local-alert-meta {
+      font-size: 0.64rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .local-columns {
+      display: grid;
+      grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
+      gap: 10px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .local-right-stack {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 8px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .local-map-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 10px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .local-map-legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 0.62rem;
+      font-weight: 600;
+      text-transform: none;
+      letter-spacing: 0.01em;
+      color: var(--text-soft);
+    }
+
+    .local-leg-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .local-leg-swatch {
+      width: 10px;
+      height: 4px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    .local-leg-swatch.free { background: #55c47c; }
+    .local-leg-swatch.slow { background: #e5a04b; }
+    .local-leg-swatch.heavy { background: #df4556; }
+    .local-leg-swatch.work {
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      transform: rotate(45deg);
+      background: #c8b097;
+    }
+
+    .local-map-viewport {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      border-radius: 9px;
+      overflow: hidden;
+      background: #101012;
+      border: 1px solid var(--border);
+    }
+
+    .local-map-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .local-map-tile {
+      position: absolute;
+      width: 256px;
+      height: 256px;
+      user-select: none;
+      -webkit-user-drag: none;
+      display: block;
+    }
+
+    .local-map-layer.base .local-map-tile {
+      filter: brightness(0.9) contrast(1.08);
+    }
+
+    .local-map-layer.labels .local-map-tile {
+      opacity: 0.92;
+    }
+
+    .local-map-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .local-map-badge {
+      position: absolute;
+      left: 8px;
+      bottom: 8px;
+      z-index: 6;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(18, 16, 17, 0.86);
+      border: 1px solid rgba(200, 176, 151, 0.28);
+      font-size: 0.62rem;
+      font-weight: 600;
+      color: var(--text-soft);
+      backdrop-filter: blur(4px);
+    }
+
+    .local-map-badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .local-map-badge-dot.live {
+      background: #6bc98c;
+      box-shadow: 0 0 6px rgba(107, 201, 140, 0.65);
+    }
+
+    .local-map-attrib {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      z-index: 6;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(18, 16, 17, 0.72);
+      font-size: 0.54rem;
+      color: var(--muted);
+    }
+
+    .local-feed-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 10px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .local-feed-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-height: 0;
+      flex: 1 1 auto;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    .local-feed-list::-webkit-scrollbar { display: none; }
+
+    .local-feed-list.can-scroll {
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+    }
+
+    .local-feed-list.can-scroll.scrolled-mid {
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 9%, #000 90%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 9%, #000 90%, transparent 100%);
+    }
+
+    .local-feed-list.can-scroll.scrolled-end {
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 100%);
+    }
+
+    .local-traffic-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      flex-shrink: 0;
+    }
+
+    .local-traffic-item.sev-high {
+      border-left-color: var(--burgundy);
+      background: rgba(201, 59, 75, 0.09);
+    }
+
+    .local-item-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.6rem;
+      color: var(--muted);
+    }
+
+    .local-item-meta-left {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .local-tag {
+      font-size: 0.55rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 1px 5px;
+      border-radius: 4px;
+      flex-shrink: 0;
+      background: rgba(200, 176, 151, 0.16);
+      color: var(--accent-strong);
+    }
+
+    .local-tag.high {
+      background: rgba(201, 59, 75, 0.25);
+      color: #ff8e99;
+    }
+
+    .local-source {
+      color: var(--accent);
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .local-age {
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .local-headline {
+      font-size: 0.72rem;
+      font-weight: 600;
+      line-height: 1.24;
+      color: var(--text);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .local-news-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .local-empty-card {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 4px;
+      padding: 14px;
+      border-radius: 9px;
+      background: var(--surface-alt);
+      border: 1px dashed var(--border);
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+
+    .local-empty-card strong {
+      color: var(--text-soft);
+      font-size: 0.8rem;
+    }
+
     /* Allow scrolling gracefully if opened on a very narrow phone screen */
     @media (max-width: 700px) {
       html, body { overflow: auto; }
@@ -2452,9 +2924,11 @@
       main.calendar-layout,
       main.printers-layout,
       main.homelab-layout,
+      .local-columns,
       .wo-columns,
       .wo-bottom-strip { grid-template-columns: 1fr; }
-      main.workout-layout { grid-template-rows: auto auto; }
+      main.workout-layout,
+      main.local-layout { grid-template-rows: auto auto; }
       .grid-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; }
       .grid-charts, .grid-bottom { grid-template-columns: 1fr; }
       .chart-wrap { height: 160px; }
@@ -2801,6 +3275,11 @@
         </div>
       </div>
       <div class="header-meta">
+        <span class="subview-dots" title="Press Button 4 again for Traffic &amp; Alerts">
+          <span class="subview-dot active"></span>
+          <span class="subview-dot"></span>
+          <span>4</span>
+        </span>
         <span class="pill">
           <span id="calStatusDot" class="dot"></span>
           <span id="calStatusText">Loading...</span>
@@ -2844,8 +3323,108 @@
     </main>
 
     <footer>
-      <span id="calFooterLeft">Auto-refresh every 5m • Press D for demo</span>
-      <span id="calFooterRight">JRP7002 • 1024×600 • Calendar &amp; Forecast • v0.9.0</span>
+      <span id="calFooterLeft">Auto-refresh every 5m • Press 4 for Traffic &amp; Alerts • D for demo</span>
+      <span id="calFooterRight">JRP7002 • 1024×600 • Calendar &amp; Forecast • v0.9.3</span>
+    </footer>
+  </div>
+
+  <!-- Button 4 (Toggle 2): Traffic Map, Incidents & Weather/Safety Alerts -->
+  <div id="viewLocal" class="screen hidden" aria-label="Traffic and Alerts View">
+    <header>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
+            <line x1="9" y1="3" x2="9" y2="18"></line>
+            <line x1="15" y1="6" x2="15" y2="21"></line>
+          </svg>
+        </div>
+        <div>
+          <h1>Traffic &amp; Alerts</h1>
+          <p id="localLocationSub">Live Traffic Map, Construction &amp; NWS Alerts</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span class="subview-dots" title="Press Button 4 again for Calendar">
+          <span class="subview-dot"></span>
+          <span class="subview-dot active"></span>
+          <span>4</span>
+        </span>
+        <span class="pill">
+          <span id="localStatusDot" class="dot"></span>
+          <span id="localStatusText">Loading...</span>
+        </span>
+        <span class="pill" id="localSyncPill">Live Map</span>
+        <span class="clock"><span id="localClockTime">--:--</span><span class="clock-date" id="localClockDate"></span></span>
+      </div>
+    </header>
+
+    <section id="localEmptyState" class="empty-state hidden">
+      <h2>Set Your Location in HealthBridge</h2>
+      <div class="cal-setup-steps">
+        <p>1. Open the <strong>HealthBridge Android app → Settings → Weather Forecast Location</strong> and enter your city or ZIP code.</p>
+        <p>2. Traffic &amp; Alerts automatically centers the dark map and loads <strong>NWS alerts</strong>, <strong>US AQI</strong>, and <strong>major traffic events</strong> for that location.</p>
+        <p>3. Press <strong>R</strong> to refresh, or press <strong>D</strong> right now to preview in demo mode.</p>
+      </div>
+    </section>
+
+    <main id="localMain" class="local-layout hidden">
+      <section id="localAlertsCard" class="local-alerts-card">
+        <div class="card-label">
+          <span>Weather &amp; Public Safety Alerts</span>
+          <span id="localAqiChip" class="local-aqi-chip hidden"></span>
+        </div>
+        <div id="localAlertsBody"></div>
+      </section>
+
+      <div class="local-columns">
+        <section class="local-map-card">
+          <div class="card-label">
+            <span>Traffic &amp; Construction Map</span>
+            <span class="local-map-legend" aria-label="Traffic color legend">
+              <span class="local-leg-item"><span class="local-leg-swatch free"></span>Free</span>
+              <span class="local-leg-item"><span class="local-leg-swatch slow"></span>Slow</span>
+              <span class="local-leg-item"><span class="local-leg-swatch heavy"></span>Heavy</span>
+              <span class="local-leg-item"><span class="local-leg-swatch work"></span>Work</span>
+            </span>
+          </div>
+          <div id="localMapViewport" class="local-map-viewport">
+            <div id="localMapBaseLayer" class="local-map-layer base"></div>
+            <div id="localMapLabelsLayer" class="local-map-layer labels"></div>
+            <div id="localMapFlowLayer" class="local-map-layer flow"></div>
+            <div id="localMapIncidentsLayer" class="local-map-layer incidents"></div>
+            <svg id="localMapSvg" class="local-map-svg" aria-hidden="true"></svg>
+            <div id="localMapBadge" class="local-map-badge">
+              <span id="localMapBadgeDot" class="local-map-badge-dot"></span>
+              <span id="localMapBadgeText">Loading dark map...</span>
+            </div>
+            <div id="localMapAttrib" class="local-map-attrib">© Esri, HERE, Garmin, OSM</div>
+          </div>
+        </section>
+
+        <div class="local-right-stack">
+          <section class="local-feed-card">
+            <div class="card-label">
+              <span>Traffic &amp; Construction</span>
+              <span id="localTrafficCount">0 events</span>
+            </div>
+            <div id="localTrafficList" class="local-feed-list"></div>
+          </section>
+
+          <section class="local-feed-card">
+            <div class="card-label">
+              <span>Local News</span>
+              <span id="localNewsCount">0 stories</span>
+            </div>
+            <div id="localNewsList" class="local-feed-list"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer>
+      <span id="localFooterLeft">Auto-refresh every 10m • Press 4 for Calendar • D for demo</span>
+      <span id="localFooterRight">JRP7002 • 1024×600 • Traffic &amp; Alerts • v0.9.3</span>
     </footer>
   </div>
 
@@ -2992,12 +3571,13 @@
 
   <script>
     // Pre-1.0 dashboard UI version; cross-checked against /healthz so partial Pi deploys stand out.
-    const DASHBOARD_VERSION = "0.9.2";
+    const DASHBOARD_VERSION = "0.9.3";
 
-    // Poll intervals: 30s Health, 10m Workout, 5m Calendar, 15m Weather, 5s Printers, 15s Homelab (only when active).
+    // Poll intervals: 30s Health, 10m Workout, 5m Calendar, 10m Local Brief, 15m Weather, 5s Printers, 15s Homelab (only when active).
     const REFRESH_MS = 30000;
     const WORKOUT_REFRESH_MS = 600000;
     const CALENDAR_REFRESH_MS = 300000;
+    const LOCAL_BRIEF_REFRESH_MS = 600000;
     const WEATHER_REFRESH_MS = 900000;
     const PRINTERS_REFRESH_MS = 5000;
     const PRINTER_CAM_REFRESH_MS = 10000;
@@ -3009,7 +3589,7 @@
       1: { action: "toggle_screen", label: "Screen On/Off" },
       2: { action: "view", view: "clock", label: "Clock Face" },
       3: { action: "cycle", views: ["health", "workout"], label: "Health / Workout" },
-      4: { action: "view", view: "calendar", label: "Calendar" },
+      4: { action: "cycle", views: ["calendar", "local"], label: "Calendar / Traffic & Alerts" },
       5: { action: "cycle", views: ["printers", "homelab"], label: "Printers / Server" }
     };
 
@@ -3018,6 +3598,7 @@
       health: "viewHealth",
       workout: "viewWorkout",
       calendar: "viewCalendar",
+      local: "viewLocal",
       printers: "viewPrinters",
       homelab: "viewHomelab"
     };
@@ -3028,11 +3609,14 @@
     let calendarDemoMode = ["1", "true", "yes"].includes((urlParams.get("demo") || "").toLowerCase());
     let workoutLoadedOnce = false;
     let calendarLoadedOnce = false;
+    let localBriefLoadedOnce = false;
     let printersLoadedOnce = false;
     let homelabLoadedOnce = false;
     let latestWorkoutData = null;
     let latestCalendarData = null;
+    let latestLocalBriefData = null;
     let latestWeatherData = null;
+    let lastKnownWeatherLocKey = null;
     let latestPrintersData = null;
     let latestHomelabData = null;
     let toastTimer = null;
@@ -3047,6 +3631,10 @@
     const workoutScrollState = {
       today: { timer: null, pos: 0, phase: "pause-top", pauseUntil: 0 },
       next: { timer: null, pos: 0, phase: "pause-top", pauseUntil: 0 }
+    };
+    const localScrollState = {
+      traffic: { timer: null, pos: 0, phase: "pause-top", pauseUntil: 0 },
+      news: { timer: null, pos: 0, phase: "pause-top", pauseUntil: 0 }
     };
     let lastPrinterCamTick = 0;
 
@@ -3105,6 +3693,14 @@
       } else {
         stopTodayAutoScroll();
       }
+      if (viewName === "local") {
+        if (!localBriefLoadedOnce) {
+          loadLocalBrief(false);
+        }
+        requestAnimationFrame(() => startLocalAutoScroll());
+      } else {
+        stopLocalAutoScroll();
+      }
       if (viewName === "printers") {
         loadPrinters(true);
       }
@@ -3126,6 +3722,8 @@
           requestAnimationFrame(() => startWorkoutAutoScroll());
         } else if (activeView === "calendar") {
           requestAnimationFrame(() => startTodayAutoScroll());
+        } else if (activeView === "local") {
+          requestAnimationFrame(() => startLocalAutoScroll());
         } else if (activeView === "printers") {
           loadPrinters(true);
         } else if (activeView === "homelab") {
@@ -3135,6 +3733,7 @@
       } else {
         stopWorkoutAutoScroll();
         stopTodayAutoScroll();
+        stopLocalAutoScroll();
         stopDockerAutoScroll();
       }
     }
@@ -3186,6 +3785,8 @@
       $("woClockDate").textContent = shortDate;
       $("calClockTime").textContent = shortTime;
       $("calClockDate").textContent = shortDate;
+      $("localClockTime").textContent = shortTime;
+      $("localClockDate").textContent = shortDate;
       $("printersClockTime").textContent = shortTime;
       $("printersClockDate").textContent = shortDate;
       $("hlClockTime").textContent = shortTime;
@@ -3979,7 +4580,7 @@
       });
 
       const errNote = data.error ? ` • ${data.error}` : "";
-      $("calFooterLeft").textContent = `Updated ${new Date().toLocaleTimeString()} • Auto-refresh 5m${errNote}`;
+      $("calFooterLeft").textContent = `Updated ${new Date().toLocaleTimeString()} • Auto-refresh 5m • Press 4 for Traffic & Alerts${errNote}`;
     }
 
     /** Return a crisp inline monochrome SVG icon matching an Open-Meteo icon key. */
@@ -4204,10 +4805,16 @@
         const url = "/api/weather" + (qs.length ? `?${qs.join("&")}` : "");
         const res = await fetch(url, { cache: "no-store" });
         const data = await res.json();
+        const newLocKey = data && data.location ? `${data.location.name}|${data.location.latitude}|${data.location.longitude}` : null;
+        const locChanged = lastKnownWeatherLocKey !== null && newLocKey !== lastKnownWeatherLocKey;
+        lastKnownWeatherLocKey = newLocKey;
         latestWeatherData = data;
         renderClockWeather(data);
         if (latestCalendarData) {
           renderCalendar(latestCalendarData);
+        }
+        if (locChanged && (activeView === "local" || localBriefLoadedOnce)) {
+          loadLocalBrief(true);
         }
       } catch (_err) {
         // Keep last good weather on transient error
@@ -5428,6 +6035,532 @@
       }
     }
 
+    /** Update the Local Brief header status pill dot color and label. */
+    function setLocalStatus(state, text) {
+      $("localStatusDot").className = "dot " + state;
+      $("localStatusText").textContent = text;
+    }
+
+    /** Format an ISO-8601 timestamp into a compact relative age ("12m ago", "2h ago", "1d ago"). */
+    function fmtRelativeAge(isoStr) {
+      if (!isoStr) return "";
+      const ts = Date.parse(isoStr);
+      if (Number.isNaN(ts)) return "";
+      const diffMin = Math.max(0, Math.round((Date.now() - ts) / 60000));
+      if (diffMin < 1) return "Just now";
+      if (diffMin < 60) return `${diffMin}m ago`;
+      const diffHr = Math.floor(diffMin / 60);
+      if (diffHr < 24) return `${diffHr}h ago`;
+      const diffDays = Math.floor(diffHr / 24);
+      return `${diffDays}d ago`;
+    }
+
+    /** Format an NWS alert expiration ISO timestamp into a compact local time ("Until 9:00 PM"). */
+    function fmtAlertUntil(isoStr) {
+      if (!isoStr) return "";
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return "";
+      const sameDay = d.toDateString() === new Date().toDateString();
+      const timeStr = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      if (sameDay) return `Until ${timeStr}`;
+      const dayStr = d.toLocaleDateString([], { weekday: "short" });
+      return `Until ${dayStr} ${timeStr}`;
+    }
+
+    /** Stop slow auto-scroll timers for Local Brief Traffic and Local News lists. */
+    function stopLocalAutoScroll() {
+      ["traffic", "news"].forEach((key) => {
+        const st = localScrollState[key];
+        if (st.timer) {
+          clearInterval(st.timer);
+          st.timer = null;
+        }
+      });
+    }
+
+    function startLocalListScroll(key, elementId) {
+      const st = localScrollState[key];
+      if (st.timer) {
+        clearInterval(st.timer);
+        st.timer = null;
+      }
+      const listEl = $(elementId);
+      if (!listEl) return;
+      listEl.scrollTop = 0;
+      st.pos = 0;
+      listEl.classList.remove("can-scroll", "scrolled-mid", "scrolled-end");
+
+      if (activeView !== "local" || screenOff) return;
+      const maxScroll = listEl.scrollHeight - listEl.clientHeight;
+      if (maxScroll <= 4) return;
+
+      listEl.classList.add("can-scroll");
+      st.phase = "pause-top";
+      st.pauseUntil = Date.now() + 4000;
+
+      const tickMs = 50;
+      const downPxPerTick = 0.6; // ~12 px/sec gentle reading speed
+      const upPxPerTick = 2.4;
+
+      st.timer = setInterval(() => {
+        if (activeView !== "local" || screenOff) {
+          stopLocalAutoScroll();
+          return;
+        }
+        const limit = listEl.scrollHeight - listEl.clientHeight;
+        if (limit <= 4) {
+          listEl.classList.remove("can-scroll", "scrolled-mid", "scrolled-end");
+          clearInterval(st.timer);
+          st.timer = null;
+          return;
+        }
+        const now = Date.now();
+        if (st.phase === "pause-top") {
+          if (now >= st.pauseUntil) st.phase = "down";
+        } else if (st.phase === "down") {
+          st.pos = Math.min(limit, st.pos + downPxPerTick);
+          listEl.scrollTop = st.pos;
+          if (st.pos >= limit - 0.5) {
+            st.pos = limit;
+            listEl.scrollTop = limit;
+            st.phase = "pause-bottom";
+            st.pauseUntil = now + 3500;
+          }
+        } else if (st.phase === "pause-bottom") {
+          if (now >= st.pauseUntil) st.phase = "up";
+        } else if (st.phase === "up") {
+          st.pos = Math.max(0, st.pos - upPxPerTick);
+          listEl.scrollTop = st.pos;
+          if (st.pos <= 0.5) {
+            st.pos = 0;
+            listEl.scrollTop = 0;
+            st.phase = "pause-top";
+            st.pauseUntil = now + 4000;
+          }
+        }
+        const atTop = listEl.scrollTop <= 2;
+        const atEnd = listEl.scrollTop >= limit - 2;
+        listEl.classList.toggle("scrolled-mid", !atTop && !atEnd);
+        listEl.classList.toggle("scrolled-end", atEnd && !atTop);
+      }, tickMs);
+    }
+
+    function startLocalAutoScroll() {
+      startLocalListScroll("traffic", "localTrafficList");
+      startLocalListScroll("news", "localNewsList");
+    }
+
+    /** Project WGS84 latitude/longitude into Web Mercator world pixel coordinates at `zoom`. */
+    function latLonToWorldPx(lat, lon, zoom) {
+      const clampedLat = Math.max(-85.0511, Math.min(85.0511, lat));
+      const scale = 256 * Math.pow(2, zoom);
+      const x = ((lon + 180) / 360) * scale;
+      const sinLat = Math.sin((clampedLat * Math.PI) / 180);
+      const y = (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale;
+      return { x, y };
+    }
+
+    /** Render the Esri Dark Gray Canvas tile grid + TomTom live flow/incidents overlay + SVG markers. */
+    function renderTrafficMap(data) {
+      const viewport = $("localMapViewport");
+      const baseLayer = $("localMapBaseLayer");
+      const labelsLayer = $("localMapLabelsLayer");
+      const flowLayer = $("localMapFlowLayer");
+      const incLayer = $("localMapIncidentsLayer");
+      const svg = $("localMapSvg");
+      if (!viewport || !baseLayer || !svg) return;
+
+      const mapInfo = (data && data.map) || {};
+      const lat = mapInfo.lat != null ? Number(mapInfo.lat) : (data && data.location ? Number(data.location.latitude) : null);
+      const lon = mapInfo.lon != null ? Number(mapInfo.lon) : (data && data.location ? Number(data.location.longitude) : null);
+      const zoom = Number(mapInfo.zoom || 11);
+      if (lat == null || lon == null || Number.isNaN(lat) || Number.isNaN(lon)) {
+        baseLayer.innerHTML = "";
+        if (labelsLayer) labelsLayer.innerHTML = "";
+        flowLayer.innerHTML = "";
+        incLayer.innerHTML = "";
+        svg.innerHTML = "";
+        return;
+      }
+
+      const W = viewport.clientWidth || 595;
+      const H = viewport.clientHeight || 390;
+      const center = latLonToWorldPx(lat, lon, zoom);
+      const originX = center.x - W / 2;
+      const originY = center.y - H / 2;
+      const numTiles = Math.pow(2, zoom);
+
+      const minTx = Math.floor(originX / 256);
+      const maxTx = Math.floor((originX + W) / 256);
+      const minTy = Math.max(0, Math.floor(originY / 256));
+      const maxTy = Math.min(numTiles - 1, Math.floor((originY + H) / 256));
+
+      const liveOverlay = Boolean(mapInfo.liveOverlay && !data.demo);
+      // Bust browser cache every 5 minutes for live TomTom traffic tiles
+      const tileBucket = Math.floor(Date.now() / 300000);
+
+      baseLayer.innerHTML = "";
+      if (labelsLayer) labelsLayer.innerHTML = "";
+      flowLayer.innerHTML = "";
+      incLayer.innerHTML = "";
+
+      for (let tx = minTx; tx <= maxTx; tx++) {
+        const wrapTx = ((tx % numTiles) + numTiles) % numTiles;
+        for (let ty = minTy; ty <= maxTy; ty++) {
+          const left = Math.round(tx * 256 - originX);
+          const top = Math.round(ty * 256 - originY);
+
+          const baseImg = document.createElement("img");
+          baseImg.className = "local-map-tile";
+          baseImg.alt = "";
+          baseImg.decoding = "async";
+          baseImg.style.left = `${left}px`;
+          baseImg.style.top = `${top}px`;
+          baseImg.src = `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/${zoom}/${ty}/${wrapTx}`;
+          baseLayer.appendChild(baseImg);
+
+          if (labelsLayer) {
+            const lblImg = document.createElement("img");
+            lblImg.className = "local-map-tile";
+            lblImg.alt = "";
+            lblImg.decoding = "async";
+            lblImg.style.left = `${left}px`;
+            lblImg.style.top = `${top}px`;
+            lblImg.src = `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/${zoom}/${ty}/${wrapTx}`;
+            labelsLayer.appendChild(lblImg);
+          }
+
+          if (liveOverlay) {
+            const flowImg = document.createElement("img");
+            flowImg.className = "local-map-tile";
+            flowImg.alt = "";
+            flowImg.decoding = "async";
+            flowImg.style.left = `${left}px`;
+            flowImg.style.top = `${top}px`;
+            flowImg.src = `/api/traffic/tile/flow/${zoom}/${wrapTx}/${ty}.png?t=${tileBucket}`;
+            flowImg.onerror = () => { flowImg.style.display = "none"; };
+            flowLayer.appendChild(flowImg);
+
+            const incImg = document.createElement("img");
+            incImg.className = "local-map-tile";
+            incImg.alt = "";
+            incImg.decoding = "async";
+            incImg.style.left = `${left}px`;
+            incImg.style.top = `${top}px`;
+            incImg.src = `/api/traffic/tile/incidents/${zoom}/${wrapTx}/${ty}.png?t=${tileBucket}`;
+            incImg.onerror = () => { incImg.style.display = "none"; };
+            incLayer.appendChild(incImg);
+          }
+        }
+      }
+
+      // Build aligned SVG layer: optional demo flow polylines + center home ring + incident pins
+      const parts = [];
+      const toScreen = (pLat, pLon) => {
+        const w = latLonToWorldPx(pLat, pLon, zoom);
+        return [+(w.x - originX).toFixed(1), +(w.y - originY).toFixed(1)];
+      };
+
+      const flowColors = { free: "#55c47c", slow: "#e5a04b", heavy: "#df4556" };
+      const demoSegs = Array.isArray(mapInfo.demoFlowSegments) ? mapInfo.demoFlowSegments : [];
+      demoSegs.forEach((seg) => {
+        if (!Array.isArray(seg.points) || seg.points.length < 2) return;
+        const pts = seg.points.map(([pLat, pLon]) => toScreen(pLat, pLon).join(",")).join(" ");
+        const color = flowColors[seg.level] || "#c8b097";
+        parts.push(`<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.22" />`);
+        parts.push(`<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92" />`);
+      });
+
+      // Subtle center location anchor
+      const cx = (W / 2).toFixed(1);
+      const cy = (H / 2).toFixed(1);
+      parts.push(`<circle cx="${cx}" cy="${cy}" r="11" fill="rgba(200,176,151,0.12)" stroke="rgba(200,176,151,0.45)" stroke-width="1.2" />`);
+      parts.push(`<circle cx="${cx}" cy="${cy}" r="3.5" fill="#c8b097" stroke="#141213" stroke-width="1.5" />`);
+
+      // Plot incident / construction pins whenever incidents include coordinates
+      const traffic = Array.isArray(data.traffic) ? data.traffic : [];
+      traffic.forEach((item) => {
+        if (item.lat == null || item.lon == null) return;
+        const [px, py] = toScreen(Number(item.lat), Number(item.lon));
+        if (px < -16 || px > W + 16 || py < -16 || py > H + 16) return;
+        const tag = String(item.tag || "").toUpperCase();
+        if (tag === "ROADWORK") {
+          parts.push(
+            `<g transform="translate(${px},${py})">` +
+              `<rect x="-6.5" y="-6.5" width="13" height="13" rx="2.5" transform="rotate(45)" fill="#c8b097" stroke="#141213" stroke-width="1.8" />` +
+              `<rect x="-1.4" y="-3.5" width="2.8" height="4.5" rx="0.8" fill="#141213" />` +
+              `<circle cx="0" cy="2.6" r="1.2" fill="#141213" />` +
+            `</g>`
+          );
+        } else if (tag === "CLOSURE") {
+          parts.push(
+            `<g transform="translate(${px},${py})">` +
+              `<circle r="8.5" fill="#c93b4b" stroke="#141213" stroke-width="2" />` +
+              `<path d="M-3.2,-3.2 L3.2,3.2 M3.2,-3.2 L-3.2,3.2" stroke="#f5eee8" stroke-width="2" stroke-linecap="round" />` +
+            `</g>`
+          );
+        } else if (tag === "INCIDENT") {
+          parts.push(
+            `<g transform="translate(${px},${py})">` +
+              `<polygon points="0,-9 8.5,6.5 -8.5,6.5" fill="#c93b4b" stroke="#141213" stroke-width="1.8" stroke-linejoin="round" />` +
+              `<rect x="-1.1" y="-3.2" width="2.2" height="4.5" rx="0.8" fill="#f5eee8" />` +
+              `<circle cx="0" cy="3.5" r="1.2" fill="#f5eee8" />` +
+            `</g>`
+          );
+        } else {
+          parts.push(
+            `<g transform="translate(${px},${py})">` +
+              `<circle r="6.5" fill="#e5a04b" stroke="#141213" stroke-width="1.8" />` +
+              `<circle r="2.2" fill="#141213" />` +
+            `</g>`
+          );
+        }
+      });
+
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      svg.innerHTML = parts.join("");
+
+      const badgeDot = $("localMapBadgeDot");
+      const badgeText = $("localMapBadgeText");
+      const attrib = $("localMapAttrib");
+      if (liveOverlay) {
+        badgeDot.className = "local-map-badge-dot live";
+        badgeText.textContent = `TomTom Live Flow & Work Zones • z${zoom}`;
+        attrib.textContent = "© Esri © TomTom";
+      } else if (data.demo) {
+        badgeDot.className = "local-map-badge-dot live";
+        badgeText.textContent = `Demo Traffic & Construction Overlay • z${zoom}`;
+        attrib.textContent = "© Esri, HERE, Garmin";
+      } else {
+        badgeDot.className = "local-map-badge-dot";
+        badgeText.textContent = `Dark Base Map • Add free TomTom key for live slowdowns & work zones`;
+        attrib.textContent = "© Esri, HERE, Garmin";
+      }
+    }
+
+    /** Render NWS alerts, US AQI, Dark Traffic Map, and Condensed Traffic & Construction into `#viewLocal`. */
+    function renderLocalBrief(data) {
+      const emptyEl = $("localEmptyState");
+      const mainEl = $("localMain");
+
+      if (!data || !data.configured) {
+        stopLocalAutoScroll();
+        emptyEl.classList.remove("hidden");
+        mainEl.classList.add("hidden");
+        $("localLocationSub").textContent = "Uses Weather Forecast Location from Android Settings";
+        setLocalStatus("stale", "Location not set");
+        $("localSyncPill").textContent = "No location";
+        $("localFooterLeft").textContent = "Set Weather Location in Android Settings • Press 4 for Calendar • D for demo";
+        return;
+      }
+
+      emptyEl.classList.add("hidden");
+      mainEl.classList.remove("hidden");
+
+      const locName = (data.location && data.location.name) || "Local Area";
+      $("localLocationSub").textContent = `${locName} • Traffic Map, Alerts & Local News`;
+
+      const alerts = Array.isArray(data.alerts) ? data.alerts : [];
+      const traffic = Array.isArray(data.traffic) ? data.traffic : [];
+      const news = Array.isArray(data.news) ? data.news : [];
+
+      const hasSevere = alerts.some((a) => a.level === "severe");
+      if (data.demo) {
+        setLocalStatus(hasSevere ? "error" : alerts.length > 0 ? "stale" : "live", alerts.length > 0 ? `${alerts.length} Active Alert${alerts.length === 1 ? "" : "s"}` : "All Clear");
+        $("localSyncPill").textContent = "Demo Mode";
+      } else if (alerts.length > 0) {
+        setLocalStatus(hasSevere ? "error" : "stale", `${alerts.length} Active Alert${alerts.length === 1 ? "" : "s"}`);
+        $("localSyncPill").textContent = data.lastFetchedAt ? `Synced ${fmtRelativeAge(data.lastFetchedAt)}` : "Live Map";
+      } else if (data.error) {
+        setLocalStatus("stale", "Partial Feed");
+        $("localSyncPill").textContent = "Retrying";
+      } else {
+        setLocalStatus("live", "All Clear");
+        $("localSyncPill").textContent = data.lastFetchedAt ? `Synced ${fmtRelativeAge(data.lastFetchedAt)}` : "Live Map";
+      }
+
+      // US AQI chip in Alerts card header
+      const aqiEl = $("localAqiChip");
+      if (data.aqi && data.aqi.usAqi != null) {
+        aqiEl.classList.remove("hidden");
+        aqiEl.innerHTML = "";
+        const dot = document.createElement("span");
+        dot.className = `local-aqi-dot ${data.aqi.level || "unknown"}`;
+        const txt = document.createElement("span");
+        txt.textContent = `US AQI ${data.aqi.usAqi} • ${data.aqi.category || ""}`;
+        aqiEl.appendChild(dot);
+        aqiEl.appendChild(txt);
+      } else {
+        aqiEl.classList.add("hidden");
+      }
+
+      // Alerts section
+      const alertsCard = $("localAlertsCard");
+      alertsCard.classList.toggle("has-severe", hasSevere);
+      alertsCard.classList.toggle("has-advisory", !hasSevere && alerts.length > 0);
+
+      const alertsBody = $("localAlertsBody");
+      alertsBody.innerHTML = "";
+      if (alerts.length === 0) {
+        const clear = document.createElement("div");
+        clear.className = "local-all-clear";
+        const badge = document.createElement("span");
+        badge.className = "local-all-clear-badge";
+        badge.textContent = "ALL CLEAR";
+        const msg = document.createElement("span");
+        msg.textContent = `No active National Weather Service warnings, watches, or public safety advisories for ${locName}.`;
+        clear.appendChild(badge);
+        clear.appendChild(msg);
+        alertsBody.appendChild(clear);
+      } else {
+        const grid = document.createElement("div");
+        grid.className = "local-alerts-grid";
+        alerts.slice(0, 3).forEach((al) => {
+          const card = document.createElement("div");
+          card.className = `local-alert-item ${al.level || "advisory"}`;
+
+          const top = document.createElement("div");
+          top.className = "local-alert-top";
+          const ev = document.createElement("div");
+          ev.className = "local-alert-event";
+          ev.textContent = al.event || "Alert";
+          const sev = document.createElement("span");
+          sev.className = "local-alert-sev";
+          sev.textContent = (al.severity || al.level || "Alert").toUpperCase();
+          top.appendChild(ev);
+          top.appendChild(sev);
+
+          const head = document.createElement("div");
+          head.className = "local-alert-headline";
+          head.textContent = al.headline || al.area || "";
+
+          const metaParts = [];
+          const until = fmtAlertUntil(al.expiresAt);
+          if (until) metaParts.push(until);
+          if (al.sender) metaParts.push(al.sender);
+          const meta = document.createElement("div");
+          meta.className = "local-alert-meta";
+          meta.textContent = metaParts.join(" • ") || al.area || "National Weather Service";
+
+          card.appendChild(top);
+          if (head.textContent) card.appendChild(head);
+          card.appendChild(meta);
+          grid.appendChild(card);
+        });
+        alertsBody.appendChild(grid);
+      }
+
+      // Condensed Traffic & Construction column
+      $("localTrafficCount").textContent = traffic.length === 0
+        ? "Clear"
+        : `${traffic.length} ${traffic.length === 1 ? "event" : "events"}`;
+      const trafficList = $("localTrafficList");
+      trafficList.innerHTML = "";
+      if (traffic.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "local-empty-card";
+        empty.innerHTML = `<strong>Roads Look Clear</strong><span>No major highway closures, construction, or incidents reported near ${locName}.</span>`;
+        trafficList.appendChild(empty);
+      } else {
+        traffic.forEach((item) => {
+          const card = document.createElement("div");
+          card.className = "local-traffic-item" + (item.severity === "high" ? " sev-high" : "");
+
+          const meta = document.createElement("div");
+          meta.className = "local-item-meta";
+          const left = document.createElement("div");
+          left.className = "local-item-meta-left";
+          const tag = document.createElement("span");
+          tag.className = "local-tag" + (item.severity === "high" ? " high" : "");
+          tag.textContent = item.tag || "TRAFFIC";
+          const src = document.createElement("span");
+          src.className = "local-source";
+          src.textContent = item.source || "Traffic";
+          left.appendChild(tag);
+          left.appendChild(src);
+
+          const age = document.createElement("span");
+          age.className = "local-age";
+          age.textContent = fmtRelativeAge(item.publishedAt);
+          meta.appendChild(left);
+          meta.appendChild(age);
+
+          const title = document.createElement("div");
+          title.className = "local-headline";
+          title.textContent = item.title || "";
+
+          card.appendChild(meta);
+          card.appendChild(title);
+          trafficList.appendChild(card);
+        });
+      }
+
+      // Condensed Local News panel below Traffic & Construction
+      $("localNewsCount").textContent = news.length === 0
+        ? "No headlines"
+        : `${news.length} ${news.length === 1 ? "story" : "stories"}`;
+      const newsList = $("localNewsList");
+      newsList.innerHTML = "";
+      if (news.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "local-empty-card";
+        empty.innerHTML = `<strong>No Local Headlines</strong><span>Local news feed returned no stories for ${locName}.</span>`;
+        newsList.appendChild(empty);
+      } else {
+        news.forEach((item) => {
+          const card = document.createElement("div");
+          card.className = "local-news-item";
+
+          const title = document.createElement("div");
+          title.className = "local-headline";
+          title.textContent = item.title || "";
+
+          const meta = document.createElement("div");
+          meta.className = "local-item-meta";
+          const src = document.createElement("span");
+          src.className = "local-source";
+          src.textContent = item.source || "Local News";
+          const age = document.createElement("span");
+          age.className = "local-age";
+          age.textContent = fmtRelativeAge(item.publishedAt);
+          meta.appendChild(src);
+          meta.appendChild(age);
+
+          card.appendChild(title);
+          card.appendChild(meta);
+          newsList.appendChild(card);
+        });
+      }
+
+      const errNote = data.error ? ` • ${data.error}` : "";
+      $("localFooterLeft").textContent = data.demo
+        ? "Demo Mode • Press 4 for Calendar • D for live"
+        : `Updated ${new Date().toLocaleTimeString()} • Auto-refresh 10m • Press 4 for Calendar${errNote}`;
+
+      requestAnimationFrame(() => {
+        renderTrafficMap(data);
+        startLocalAutoScroll();
+      });
+    }
+
+    /** Fetch NWS alerts, US AQI, map config, and Traffic & Construction events from `/api/local-brief`. */
+    async function loadLocalBrief(forceRefresh = false) {
+      try {
+        const qs = [];
+        if (calendarDemoMode) qs.push("demo=1");
+        if (forceRefresh) qs.push("refresh=1");
+        const url = "/api/local-brief" + (qs.length ? `?${qs.join("&")}` : "");
+        const res = await fetch(url, { cache: "no-store" });
+        const data = await res.json();
+        localBriefLoadedOnce = true;
+        latestLocalBriefData = data;
+        renderLocalBrief(data);
+      } catch (err) {
+        setLocalStatus("error", "Offline");
+        $("localFooterLeft").textContent = `Server unreachable: ${err.message}`;
+      }
+    }
+
     /** Fetch `/healthz` to stamp version labels and flag UI/server version mismatches on partial deploys. */
     async function loadVersionBadge() {
       let label = `v${DASHBOARD_VERSION}`;
@@ -5443,6 +6576,7 @@
       $("footerRight").textContent = `JRP7002 • 1024×600 • Local Pi Server • ${label}`;
       $("woFooterRight").textContent = `JRP7002 • 1024×600 • Workout Plan • ${label}`;
       $("calFooterRight").textContent = `JRP7002 • 1024×600 • Calendar & Forecast • ${label}`;
+      $("localFooterRight").textContent = `JRP7002 • 1024×600 • Traffic & Alerts • ${label}`;
       $("printersFooterRight").textContent = `JRP7002 • 1024×600 • Bambu X1C LAN • ${label}`;
       $("hlFooterRight").textContent = `JRP7002 • 1024×600 • Homelab & Network • ${label}`;
       const clockVer = $("clockVersion");
@@ -5462,23 +6596,25 @@
         loadDashboard();
         loadWorkout(true);
         loadCalendar(true);
+        loadLocalBrief(true);
         loadWeather(true);
         if (activeView === "printers") loadPrinters(true);
         if (activeView === "homelab") loadHomelab(true);
         return;
       }
-      if ((e.key === "d" || e.key === "D") && ["workout", "calendar", "clock", "printers", "homelab"].includes(activeView) && !screenOff) {
+      if ((e.key === "d" || e.key === "D") && ["workout", "calendar", "local", "clock", "printers", "homelab"].includes(activeView) && !screenOff) {
         calendarDemoMode = !calendarDemoMode;
         showToast(calendarDemoMode ? "Demo Mode ON" : "Live Mode");
         if (activeView === "workout" || workoutLoadedOnce) loadWorkout(true);
         loadCalendar(true);
+        if (activeView === "local" || localBriefLoadedOnce) loadLocalBrief(true);
         loadWeather(true);
         if (activeView === "printers" || printersLoadedOnce) loadPrinters(true);
         if (activeView === "homelab" || homelabLoadedOnce) loadHomelab(true);
       }
     });
 
-    // Optional URL query override for direct local previewing: ?view=clock | ?view=health | ?view=workout | ?view=calendar | ?view=printers | ?view=homelab | ?view=off
+    // Optional URL query override for direct local previewing: ?view=clock | ?view=health | ?view=workout | ?view=calendar | ?view=local | ?view=printers | ?view=homelab | ?view=off
     const initialView = (urlParams.get("view") || "").toLowerCase();
     if (initialView === "off") {
       setView("health");
@@ -5490,7 +6626,7 @@
     }
 
     // Kick off 1s clock updates (skipped while screen is off), 30s health, 10m workout (when visible),
-    // 5m calendar, 15m weather, 5s printers (only when visible), and 15s homelab (only when visible).
+    // 5m calendar, 10m local brief (when visible), 15m weather, 5s printers (only when visible), and 15s homelab (only when visible).
     updateClock();
     setInterval(() => {
       if (!screenOff) updateClock();
@@ -5505,6 +6641,11 @@
     }, WORKOUT_REFRESH_MS);
     loadCalendar(false);
     setInterval(() => loadCalendar(false), CALENDAR_REFRESH_MS);
+    setInterval(() => {
+      if (activeView === "local" && !screenOff) {
+        loadLocalBrief(false);
+      }
+    }, LOCAL_BRIEF_REFRESH_MS);
     loadWeather(false);
     setInterval(() => loadWeather(false), WEATHER_REFRESH_MS);
     setInterval(() => {

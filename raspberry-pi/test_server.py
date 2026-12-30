@@ -21,6 +21,14 @@ from bambu_client import (
 )
 from calendar_ics import CalendarClient, parse_ics_to_window
 from homelab_client import HomelabManager, parse_pihole_v6_summary, parse_ping_latency_ms
+from local_brief_client import (
+    LocalBriefClient,
+    describe_us_aqi,
+    filter_traffic_items,
+    parse_nws_alerts,
+    parse_rss_items,
+    parse_tomtom_incidents,
+)
 from server import APP_VERSION, HealthBridgeServer, HealthDatabase
 from weather_client import WeatherClient, parse_open_meteo_forecast
 from workout_client import (
@@ -59,6 +67,11 @@ class HealthBridgeServerTest(unittest.TestCase):
             config_file=Path(self._tmp.name) / "workout_config.json",
             env_url="",
         )
+        self.local_brief_client = LocalBriefClient(
+            weather_client=self.weather_client,
+            config_file=Path(self._tmp.name) / "traffic_config.json",
+            env_tomtom_key="",
+        )
         self.server = HealthBridgeServer(
             ("127.0.0.1", 0),
             db=self.db,
@@ -68,6 +81,7 @@ class HealthBridgeServerTest(unittest.TestCase):
             bambu_manager=self.bambu_manager,
             homelab_manager=self.homelab_manager,
             workout_client=self.workout_client,
+            local_brief_client=self.local_brief_client,
         )
         port = self.server.server_address[1]
         self.base_url = f"http://127.0.0.1:{port}"
@@ -843,6 +857,265 @@ class BambuClientTest(HealthBridgeServerTest):
             headers={"Authorization": "Bearer secret-token"},
         )
         with urlopen(del_req) as resp:
+            cleared = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(cleared["ok"])
+            self.assertFalse(cleared["configured"])
+
+    def test_local_brief_parsers_and_api(self) -> None:
+        """NWS alerts, US AQI, RSS traffic/news filtering, and /api/local-brief work cleanly."""
+        # 1. NWS alert normalization, severity sorting, and deduplication
+        nws_raw = {
+            "features": [
+                {
+                    "properties": {
+                        "status": "Actual",
+                        "event": "Wind Advisory",
+                        "severity": "Minor",
+                        "urgency": "Expected",
+                        "headline": "Wind Advisory issued until 8 PM EST",
+                        "areaDesc": "Cuyahoga County",
+                        "senderName": "NWS Cleveland OH",
+                        "ends": "2026-12-30T01:00:00Z",
+                    }
+                },
+                {
+                    "properties": {
+                        "status": "Actual",
+                        "event": "Tornado Warning",
+                        "severity": "Extreme",
+                        "urgency": "Immediate",
+                        "headline": "Tornado Warning in effect",
+                        "areaDesc": "Cuyahoga County",
+                        "senderName": "NWS Cleveland OH",
+                        "ends": "2026-12-30T00:30:00Z",
+                    }
+                },
+                {
+                    # Duplicate event + ends should be deduplicated
+                    "properties": {
+                        "status": "Actual",
+                        "event": "Wind Advisory",
+                        "severity": "Minor",
+                        "headline": "Wind Advisory duplicate",
+                        "ends": "2026-12-30T01:00:00Z",
+                    }
+                },
+                {
+                    # Test/Exercise alerts must be ignored
+                    "properties": {
+                        "status": "Test",
+                        "event": "Required Weekly Test",
+                        "severity": "Minor",
+                    }
+                },
+            ]
+        }
+        alerts = parse_nws_alerts(nws_raw)
+        self.assertEqual(len(alerts), 2)
+        self.assertEqual(alerts[0]["event"], "Tornado Warning")
+        self.assertEqual(alerts[0]["level"], "severe")
+        self.assertEqual(alerts[1]["event"], "Wind Advisory")
+        self.assertEqual(alerts[1]["level"], "advisory")
+
+        # 2. US AQI categories
+        self.assertEqual(describe_us_aqi(28), ("Good", "good"))
+        self.assertEqual(describe_us_aqi(75), ("Moderate", "moderate"))
+        self.assertEqual(describe_us_aqi(130), ("Sensitive", "sensitive"))
+        self.assertEqual(describe_us_aqi(175), ("Unhealthy", "unhealthy"))
+        self.assertEqual(describe_us_aqi(260), ("Hazardous", "hazardous"))
+        self.assertEqual(describe_us_aqi(None), ("Unknown", "unknown"))
+
+        # 3. RSS parsing + Google News publisher stripping + road-traffic filtering
+        sample_rss = b"""<?xml version="1.0" encoding="UTF-8"?>
+        <rss version="2.0"><channel>
+          <item>
+            <title>I-90 eastbound lanes closed after overturned semi - News 5 Cleveland</title>
+            <source>News 5 Cleveland</source>
+            <pubDate>Tue, 29 Dec 2026 18:00:00 GMT</pubDate>
+          </item>
+          <item>
+            <title>Small plane crash investigated near regional airport - Fox 8</title>
+            <source>Fox 8</source>
+            <pubDate>Tue, 29 Dec 2026 19:00:00 GMT</pubDate>
+          </item>
+          <item>
+            <title>Local elementary school closes early for winter break - Cleveland.com</title>
+            <source>Cleveland.com</source>
+            <pubDate>Tue, 29 Dec 2026 17:00:00 GMT</pubDate>
+          </item>
+          <item>
+            <title>ODOT schedules overnight bridge construction on I-480 - WKYC</title>
+            <source>WKYC</source>
+            <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+          </item>
+          <item>
+            <title>Traffic stop on I-71 near Morse Road, Columbus OH - NewsBreak</title>
+            <source>NewsBreak</source>
+            <pubDate>Tue, 29 Dec 2026 15:30:00 GMT</pubDate>
+          </item>
+          <item>
+            <title>Heavy traffic delays reported along I-270 in Columbus - 10TV</title>
+            <source>10TV</source>
+            <pubDate>Tue, 29 Dec 2026 15:00:00 GMT</pubDate>
+          </item>
+        </channel></rss>"""
+        parsed_items = parse_rss_items(sample_rss)
+        self.assertEqual(len(parsed_items), 6)
+        self.assertEqual(parsed_items[0]["source"], "Fox 8")  # newest first
+        self.assertNotIn(" - News 5 Cleveland", parsed_items[1]["title"])
+
+        traffic = filter_traffic_items(parsed_items)
+        self.assertEqual(len(traffic), 3)
+        self.assertEqual(traffic[0]["tag"], "CLOSURE")
+        self.assertEqual(traffic[0]["severity"], "high")
+        self.assertEqual(traffic[1]["tag"], "ROADWORK")
+        self.assertEqual(traffic[1]["severity"], "med")
+        # "Columbus" must not trigger "bus" -> TRANSIT, and routine "Traffic stop" is excluded
+        self.assertEqual(traffic[2]["tag"], "TRAFFIC")
+
+        # 4. /healthz exposes localBriefConfigured and /api/local-brief handles unconfigured + demo
+        with urlopen(f"{self.base_url}/healthz") as resp:
+            hz = json.loads(resp.read().decode("utf-8"))
+            self.assertIn("localBriefConfigured", hz)
+            self.assertFalse(hz["localBriefConfigured"])
+
+        with urlopen(f"{self.base_url}/api/local-brief") as resp:
+            unconfigured = json.loads(resp.read().decode("utf-8"))
+            self.assertFalse(unconfigured["configured"])
+            self.assertEqual(unconfigured["alerts"], [])
+
+        with urlopen(f"{self.base_url}/api/local-brief?demo=1") as resp:
+            demo = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(demo["configured"])
+            self.assertTrue(demo["demo"])
+            self.assertGreaterEqual(len(demo["alerts"]), 1)
+            self.assertGreaterEqual(len(demo["traffic"]), 1)
+            self.assertGreaterEqual(len(demo["news"]), 1)
+            self.assertIsNotNone(demo["aqi"])
+            self.assertIsNotNone(demo["map"])
+            self.assertGreaterEqual(len(demo["map"]["demoFlowSegments"]), 1)
+
+        # 5. TomTom Incidents v5 parser (interstate/highway priority) + /api/traffic/config CRUD
+        tomtom_raw = {
+            "incidents": [
+                {
+                    "type": "Feature",
+                    "geometry": {"type": "Point", "coordinates": [-83.01, 39.99]},
+                    "properties": {
+                        "iconCategory": 8,
+                        "magnitudeOfDelay": 0,
+                        "events": [{"description": "Closed"}],
+                        "from": "Vassar Pl",
+                        "to": "N Star Rd",
+                        "roadNumbers": [],
+                        "startTime": "2026-05-01T12:00:00Z",
+                        "timeValidity": "present",
+                    },
+                },
+                {
+                    "type": "Feature",
+                    "geometry": {"type": "Point", "coordinates": [-83.028, 40.008]},
+                    "properties": {
+                        "iconCategory": 9,
+                        "magnitudeOfDelay": 1,
+                        "events": [{"description": "Roadworks"}],
+                        "from": "Lane Ave",
+                        "to": "Lane Ave",
+                        "delay": 180,
+                        "roadNumbers": ["SR-315"],
+                        "timeValidity": "present",
+                    },
+                },
+                {
+                    "type": "Feature",
+                    "geometry": {"type": "LineString", "coordinates": [[-82.875, 39.98], [-82.873, 39.96]]},
+                    "properties": {
+                        "iconCategory": 8,
+                        "magnitudeOfDelay": 3,
+                        "events": [{"description": "Road closed"}],
+                        "from": "Airport Rd",
+                        "to": "Broad St",
+                        "delay": 840,
+                        "roadNumbers": ["I-270"],
+                        "timeValidity": "present",
+                    },
+                },
+                {
+                    "type": "Feature",
+                    "geometry": {"type": "Point", "coordinates": [-83.0, 40.0]},
+                    "properties": {
+                        "iconCategory": 9,
+                        "events": [{"description": "Future paving"}],
+                        "timeValidity": "future",
+                    },
+                },
+            ]
+        }
+        tt_items = parse_tomtom_incidents(tomtom_raw)
+        self.assertEqual(len(tt_items), 3)
+        # Interstate I-270 ranks #1, State Route SR-315 ranks #2, old residential side street ranks #3
+        self.assertEqual(tt_items[0]["road"], "I-270")
+        self.assertEqual(tt_items[0]["tag"], "CLOSURE")
+        self.assertEqual(tt_items[0]["delayMinutes"], 14)
+        self.assertEqual(tt_items[1]["road"], "SR-315")
+        self.assertEqual(tt_items[1]["tag"], "ROADWORK")
+        self.assertIn("Vassar Pl", tt_items[2]["title"])
+
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(f"{self.base_url}/api/traffic/config")
+        self.assertEqual(ctx.exception.code, 401)
+
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(f"{self.base_url}/api/traffic/tile/flow/11/551/778.png")
+        self.assertEqual(ctx.exception.code, 404)
+
+        # Zoom-only update works even before a TomTom key is saved
+        zoom_only = Request(
+            f"{self.base_url}/api/traffic/config",
+            data=json.dumps({"zoom": 13}).encode("utf-8"),
+            method="POST",
+            headers={"Authorization": "Bearer secret-token", "Content-Type": "application/json"},
+        )
+        with urlopen(zoom_only) as resp:
+            z_saved = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(z_saved["ok"])
+            self.assertFalse(z_saved["configured"])
+            self.assertEqual(z_saved["zoom"], 13)
+
+        save_tt = Request(
+            f"{self.base_url}/api/traffic/config",
+            data=json.dumps({"tomtomApiKey": "demo-secret-key-9876", "zoom": 12}).encode("utf-8"),
+            method="POST",
+            headers={"Authorization": "Bearer secret-token", "Content-Type": "application/json"},
+        )
+        with urlopen(save_tt) as resp:
+            saved = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(saved["ok"])
+            self.assertTrue(saved["configured"])
+            self.assertEqual(saved["zoom"], 12)
+            self.assertEqual(saved["keyHint"], "...9876")
+            self.assertNotIn("tomtomApiKey", saved)
+
+        # Updating zoom afterwards must preserve the saved TomTom key
+        zoom_keep_key = Request(
+            f"{self.base_url}/api/traffic/config",
+            data=json.dumps({"zoom": 10}).encode("utf-8"),
+            method="POST",
+            headers={"Authorization": "Bearer secret-token", "Content-Type": "application/json"},
+        )
+        with urlopen(zoom_keep_key) as resp:
+            kept = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(kept["ok"])
+            self.assertTrue(kept["configured"])
+            self.assertEqual(kept["zoom"], 10)
+            self.assertEqual(kept["keyHint"], "...9876")
+
+        del_tt = Request(
+            f"{self.base_url}/api/traffic/config",
+            method="DELETE",
+            headers={"Authorization": "Bearer secret-token"},
+        )
+        with urlopen(del_tt) as resp:
             cleared = json.loads(resp.read().decode("utf-8"))
             self.assertTrue(cleared["ok"])
             self.assertFalse(cleared["configured"])

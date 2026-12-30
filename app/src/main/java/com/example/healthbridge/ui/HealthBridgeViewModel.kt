@@ -9,10 +9,12 @@ import com.example.healthbridge.data.health.PermissionStatus
 import com.example.healthbridge.data.model.CalendarSource
 import com.example.healthbridge.data.model.HealthSummary
 import com.example.healthbridge.data.model.MetricCategory
+import com.example.healthbridge.data.model.TrafficMapConfig
 import com.example.healthbridge.data.model.WeatherLocation
 import com.example.healthbridge.data.model.WorkoutConfig
 import com.example.healthbridge.data.model.WorkoutPreviewResponse
 import com.example.healthbridge.data.network.CalendarSourcesResult
+import com.example.healthbridge.data.network.TrafficMapConfigResult
 import com.example.healthbridge.data.network.UploadResult
 import com.example.healthbridge.data.network.WeatherLocationResult
 import com.example.healthbridge.data.network.WorkoutConfigResult
@@ -61,6 +63,15 @@ data class WorkoutControlState(
     val hasLoaded: Boolean = false
 )
 
+/** State for the Traffic & Alerts Map card in Settings controlling Pi Button 4 map zoom. */
+data class TrafficMapControlState(
+    val config: TrafficMapConfig = TrafficMapConfig(),
+    val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
+    val errorMessage: String? = null,
+    val hasLoaded: Boolean = false
+)
+
 /**
  * Single immutable UI state rendered by [HealthBridgeScreen].
  */
@@ -81,6 +92,7 @@ data class HealthBridgeUiState(
     val connectionTest: ConnectionTestState = ConnectionTestState(),
     val calendarControl: CalendarControlState = CalendarControlState(),
     val weatherControl: WeatherLocationState = WeatherLocationState(),
+    val trafficMapControl: TrafficMapControlState = TrafficMapControlState(),
     val workoutControl: WorkoutControlState = WorkoutControlState(),
     val statusBanner: String? = null
 )
@@ -840,6 +852,98 @@ class HealthBridgeViewModel(
                     _uiState.update {
                         it.copy(
                             workoutControl = it.workoutControl.copy(
+                                isSaving = false,
+                                errorMessage = result.message
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** Loads the current Traffic & Alerts map zoom and provider status from the Raspberry Pi. */
+    fun loadTrafficMapConfig() {
+        val currentSettings = _uiState.value.settings
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    trafficMapControl = it.trafficMapControl.copy(
+                        isLoading = true,
+                        errorMessage = null
+                    )
+                )
+            }
+            when (
+                val result = container.piApiClient.fetchTrafficMapConfig(
+                    serverUrl = currentSettings.serverUrl,
+                    apiToken = currentSettings.apiToken
+                )
+            ) {
+                is TrafficMapConfigResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            trafficMapControl = it.trafficMapControl.copy(
+                                config = result.config,
+                                isLoading = false,
+                                hasLoaded = true,
+                                errorMessage = null
+                            )
+                        )
+                    }
+                }
+                is TrafficMapConfigResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            trafficMapControl = it.trafficMapControl.copy(
+                                isLoading = false,
+                                hasLoaded = true,
+                                errorMessage = result.message
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** Saves a new Traffic & Alerts map zoom level (`9..14`) to the Raspberry Pi. */
+    fun saveTrafficMapZoom(zoom: Int) {
+        val clamped = zoom.coerceIn(9, 14)
+        val currentSettings = _uiState.value.settings
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    trafficMapControl = it.trafficMapControl.copy(
+                        isSaving = true,
+                        errorMessage = null
+                    )
+                )
+            }
+            when (
+                val result = container.piApiClient.saveTrafficMapZoom(
+                    serverUrl = currentSettings.serverUrl,
+                    apiToken = currentSettings.apiToken,
+                    zoom = clamped
+                )
+            ) {
+                is TrafficMapConfigResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            trafficMapControl = it.trafficMapControl.copy(
+                                config = result.config,
+                                isSaving = false,
+                                hasLoaded = true,
+                                errorMessage = null
+                            ),
+                            statusBanner = "Traffic map zoom set to z${result.config.zoom}."
+                        )
+                    }
+                }
+                is TrafficMapConfigResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            trafficMapControl = it.trafficMapControl.copy(
                                 isSaving = false,
                                 errorMessage = result.message
                             )

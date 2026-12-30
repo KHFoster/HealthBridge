@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material.icons.outlined.NetworkCheck
 import androidx.compose.material.icons.outlined.Refresh
@@ -133,6 +134,8 @@ fun HealthBridgeScreen(
     onLoadWeatherLocation: () -> Unit,
     onSaveWeatherLocation: (String, () -> Unit) -> Unit,
     onClearWeatherLocation: () -> Unit,
+    onLoadTrafficMapConfig: () -> Unit,
+    onSaveTrafficMapZoom: (Int) -> Unit,
     onLoadWorkoutConfig: () -> Unit,
     onSaveWorkoutConfig: (String, String, Int, () -> Unit) -> Unit,
     onRefreshWorkout: () -> Unit,
@@ -156,6 +159,7 @@ fun HealthBridgeScreen(
             BridgeTab.CALENDARS -> onLoadCalendars(false)
             BridgeTab.SETTINGS -> {
                 onLoadWeatherLocation()
+                onLoadTrafficMapConfig()
                 onLoadWorkoutConfig()
             }
             BridgeTab.BRIDGE -> Unit
@@ -252,6 +256,7 @@ fun HealthBridgeScreen(
                 onSaveYearlyStepGoal = onSaveYearlyStepGoal,
                 onSaveWeatherLocation = onSaveWeatherLocation,
                 onClearWeatherLocation = onClearWeatherLocation,
+                onSaveTrafficMapZoom = onSaveTrafficMapZoom,
                 onSaveWorkoutConfig = onSaveWorkoutConfig,
                 onRefreshWorkout = onRefreshWorkout,
                 onClearWorkoutConfig = onClearWorkoutConfig,
@@ -955,6 +960,7 @@ private fun SettingsContent(
     onSaveYearlyStepGoal: (Long) -> Unit,
     onSaveWeatherLocation: (String, () -> Unit) -> Unit,
     onClearWeatherLocation: () -> Unit,
+    onSaveTrafficMapZoom: (Int) -> Unit,
     onSaveWorkoutConfig: (String, String, Int, () -> Unit) -> Unit,
     onRefreshWorkout: () -> Unit,
     onClearWorkoutConfig: () -> Unit,
@@ -1393,6 +1399,101 @@ private fun SettingsContent(
                     AnimatedVisibility(visible = weatherState.errorMessage != null) {
                         Text(
                             text = weatherState.errorMessage.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            val trafficState = uiState.trafficMapControl
+            val currentZoom = trafficState.config.zoom
+            val zoomOptions = listOf(
+                9 to "z9 Regional",
+                10 to "z10 Wide",
+                11 to "z11 Metro",
+                12 to "z12 City",
+                13 to "z13 Local",
+                14 to "z14 Street"
+            )
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Map,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "Traffic Map Zoom",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        if (trafficState.isLoading || trafficState.isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text(
+                                text = if (trafficState.config.configured) {
+                                    "TomTom Live • z$currentZoom"
+                                } else {
+                                    "Base Map • z$currentZoom"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Controls the Button 4 Traffic & Alerts map zoom level centered on your Weather Location.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        zoomOptions.forEach { (zoomLevel, label) ->
+                            FilterChip(
+                                selected = currentZoom == zoomLevel,
+                                onClick = {
+                                    if (!trafficState.isSaving && currentZoom != zoomLevel) {
+                                        onSaveTrafficMapZoom(zoomLevel)
+                                    }
+                                },
+                                enabled = !trafficState.isSaving,
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = trafficState.errorMessage != null) {
+                        Text(
+                            text = trafficState.errorMessage.orEmpty(),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error
                         )
@@ -2178,6 +2279,8 @@ private fun HealthBridgeDashboardPreview() {
             onLoadWeatherLocation = {},
             onSaveWeatherLocation = { _, _ -> },
             onClearWeatherLocation = {},
+            onLoadTrafficMapConfig = {},
+            onSaveTrafficMapZoom = {},
             onLoadWorkoutConfig = {},
             onSaveWorkoutConfig = { _, _, _, _ -> },
             onRefreshWorkout = {},

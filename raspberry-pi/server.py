@@ -27,6 +27,7 @@ from urllib.parse import parse_qs, urlparse
 from bambu_client import BambuManager, build_demo_printers
 from calendar_ics import CalendarClient, build_demo_calendar
 from homelab_client import HomelabManager, build_demo_homelab
+from local_brief_client import LocalBriefClient, build_demo_local_brief
 from weather_client import WeatherClient, build_demo_weather
 from workout_client import WorkoutClient, build_demo_workout
 
@@ -34,7 +35,7 @@ BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
 # Semantic pre-1.0 release identifier surfaced on /healthz and verified by the dashboard UI.
-APP_VERSION = "0.9.2"
+APP_VERSION = "0.9.3"
 
 # Runtime configuration loaded from environment variables (see healthbridge.service).
 DEFAULT_HOST = os.environ.get("HEALTHBRIDGE_HOST", "0.0.0.0")
@@ -61,6 +62,10 @@ DEFAULT_WORKOUT_FILE = Path(
     os.environ.get("HEALTHBRIDGE_WORKOUT_FILE", str(BASE_DIR / "workout_config.json"))
 )
 DEFAULT_WORKOUT_REFRESH_SEC = int(os.environ.get("HEALTHBRIDGE_WORKOUT_REFRESH_SEC", "600"))
+DEFAULT_TRAFFIC_CONFIG_FILE = Path(
+    os.environ.get("HEALTHBRIDGE_TRAFFIC_FILE", str(BASE_DIR / "traffic_config.json"))
+)
+DEFAULT_LOCAL_BRIEF_REFRESH_SEC = int(os.environ.get("HEALTHBRIDGE_LOCAL_BRIEF_REFRESH_SEC", "600"))
 
 
 def utc_now_iso() -> str:
@@ -254,6 +259,7 @@ class HealthBridgeServer(ThreadingHTTPServer):
         bambu_manager: BambuManager | None = None,
         homelab_manager: HomelabManager | None = None,
         workout_client: WorkoutClient | None = None,
+        local_brief_client: LocalBriefClient | None = None,
     ) -> None:
         self.db = db
         self.api_token = api_token
@@ -275,6 +281,11 @@ class HealthBridgeServer(ThreadingHTTPServer):
         self.workout_client = workout_client or WorkoutClient(
             config_file=DEFAULT_WORKOUT_FILE,
             refresh_seconds=DEFAULT_WORKOUT_REFRESH_SEC,
+        )
+        self.local_brief_client = local_brief_client or LocalBriefClient(
+            weather_client=self.weather_client,
+            config_file=DEFAULT_TRAFFIC_CONFIG_FILE,
+            refresh_seconds=DEFAULT_LOCAL_BRIEF_REFRESH_SEC,
         )
         super().__init__(server_address, HealthBridgeHandler)
 
@@ -346,9 +357,52 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
                     "printersConfigured": self.server.bambu_manager.is_configured(),
                     "homelabConfigured": self.server.homelab_manager.is_configured(),
                     "workoutConfigured": self.server.workout_client.is_configured(),
+                    "localBriefConfigured": self.server.local_brief_client.is_configured(),
+                    "trafficMapConfigured": self.server.local_brief_client.has_tomtom_key(),
                     "serverTime": utc_now_iso(),
                 },
             )
+            return
+
+        if route == "/api/local-brief":
+            query = parse_qs(parsed.query)
+            if query.get("demo", ["0"])[0] in ("1", "true", "yes"):
+                self._send_json(HTTPStatus.OK, build_demo_local_brief())
+                return
+            force = query.get("refresh", ["0"])[0] in ("1", "true", "yes")
+            self._send_json(HTTPStatus.OK, self.server.local_brief_client.get_local_brief(force_refresh=force))
+            return
+
+        if route == "/api/traffic/config":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            self._send_json(HTTPStatus.OK, self.server.local_brief_client.get_traffic_config_redacted())
+            return
+
+        if route.startswith("/api/traffic/tile/"):
+            parts = route[len("/api/traffic/tile/") :].split("/")
+            if len(parts) == 4 and parts[3].endswith(".png"):
+                layer = parts[0]
+                try:
+                    z = int(parts[1])
+                    x = int(parts[2])
+                    y = int(parts[3][:-4])
+                except ValueError:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid tile coordinates"})
+                    return
+                png_bytes, status_code, msg = self.server.local_brief_client.get_traffic_tile(layer, z, x, y)
+                if png_bytes is None:
+                    self._send_json(status_code, {"error": msg})
+                    return
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(png_bytes)))
+                self.send_header("Cache-Control", "public, max-age=300")
+                self.end_headers()
+                self.wfile.write(png_bytes)
+                return
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Expected /api/traffic/tile/{flow|incidents}/{z}/{x}/{y}.png"})
             return
 
         if route == "/api/workout":
@@ -358,6 +412,14 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
                 return
             force = query.get("refresh", ["0"])[0] in ("1", "true", "yes")
             self._send_json(HTTPStatus.OK, self.server.workout_client.get_workout_data(force_refresh=force))
+            return
+
+        if route == "/api/traffic/config":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            cleared = self.server.local_brief_client.clear_traffic_config()
+            self._send_json(HTTPStatus.OK, {"ok": True, **cleared})
             return
 
         if route == "/api/workout/config":
@@ -374,6 +436,30 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
                 return
             force = query.get("refresh", ["0"])[0] in ("1", "true", "yes")
             self._send_json(HTTPStatus.OK, self.server.homelab_manager.get_homelab_data(force_refresh=force))
+            return
+
+        if route == "/api/traffic/config":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            body = self._read_json_object()
+            if body is None:
+                return
+            raw_key = body.get("tomtomApiKey")
+            raw_zoom = body.get("zoom")
+            try:
+                zoom_val = int(raw_zoom) if raw_zoom is not None else None
+                saved = self.server.local_brief_client.save_traffic_config(
+                    tomtom_api_key=str(raw_key) if raw_key is not None else None,
+                    zoom=zoom_val,
+                )
+            except (ValueError, TypeError) as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Could not save traffic config: {exc}"})
+                return
+            self._send_json(HTTPStatus.OK, {"ok": True, **saved})
             return
 
         if route == "/api/homelab/config":
@@ -613,6 +699,30 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {"ok": True, **saved})
             return
 
+        if route == "/api/traffic/config":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            body = self._read_json_object()
+            if body is None:
+                return
+            raw_key = body.get("tomtomApiKey")
+            raw_zoom = body.get("zoom")
+            try:
+                zoom_val = int(raw_zoom) if raw_zoom is not None else None
+                saved = self.server.local_brief_client.save_traffic_config(
+                    tomtom_api_key=str(raw_key) if raw_key is not None else None,
+                    zoom=zoom_val,
+                )
+            except (ValueError, TypeError) as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Could not save traffic config: {exc}"})
+                return
+            self._send_json(HTTPStatus.OK, {"ok": True, **saved})
+            return
+
         if route == "/api/homelab/config":
             if not self._is_authorized():
                 self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
@@ -682,6 +792,14 @@ class HealthBridgeHandler(BaseHTTPRequestHandler):
         """Handle DELETE routes for `/api/calendar/sources/<id>`, `/api/weather/location`, and `/api/printers/config/<id>`."""
         parsed = urlparse(self.path)
         route = parsed.path.rstrip("/")
+
+        if route == "/api/traffic/config":
+            if not self._is_authorized():
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"error": "Invalid or missing Bearer token"})
+                return
+            cleared = self.server.local_brief_client.clear_traffic_config()
+            self._send_json(HTTPStatus.OK, {"ok": True, **cleared})
+            return
 
         if route == "/api/workout/config":
             if not self._is_authorized():

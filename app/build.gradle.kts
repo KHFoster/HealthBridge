@@ -14,8 +14,8 @@ android {
         applicationId = "com.example.healthbridge"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.9.2"
+        versionCode = 4
+        versionName = "0.9.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

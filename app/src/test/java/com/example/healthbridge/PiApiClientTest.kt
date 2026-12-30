@@ -5,6 +5,7 @@ import com.example.healthbridge.data.model.HealthSummary
 import com.example.healthbridge.data.model.StepsEntry
 import com.example.healthbridge.data.network.CalendarSourcesResult
 import com.example.healthbridge.data.network.PiApiClient
+import com.example.healthbridge.data.network.TrafficMapConfigResult
 import com.example.healthbridge.data.network.UploadResult
 import com.example.healthbridge.data.network.WeatherLocationResult
 import com.example.healthbridge.data.network.WorkoutConfigResult
@@ -357,5 +358,55 @@ class PiApiClientTest {
         assertEquals("POST" to "http://192.168.1.127:8000/api/workout/config", requests[0])
         assertEquals("GET" to "http://192.168.1.127:8000/api/workout?refresh=1", requests[1])
         assertEquals("DELETE" to "http://192.168.1.127:8000/api/workout/config", requests[2])
+    }
+
+    /** Verifies reading and updating Traffic Map zoom via `/api/traffic/config`. */
+    @Test
+    fun trafficMapConfig_readsAndUpdatesZoomOnPi() = runBlocking {
+        val requests = mutableListOf<Triple<String, String, String>>()
+        val fakeClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val bodyBuf = Buffer()
+                req.body?.writeTo(bodyBuf)
+                requests += Triple(req.method, req.url.toString(), bodyBuf.readUtf8())
+                val responseJson = if (req.method == "GET") {
+                    """{"configured":true,"provider":"tomtom","zoom":11,"keySet":true,"keyHint":"...IH7p"}"""
+                } else {
+                    """{"ok":true,"configured":true,"provider":"tomtom","zoom":12,"keySet":true,"keyHint":"...IH7p"}"""
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(responseJson.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val apiClient = PiApiClient(httpClient = fakeClient)
+
+        val fetched = apiClient.fetchTrafficMapConfig(
+            serverUrl = "http://192.168.1.127:8000/api/health",
+            apiToken = "tok"
+        )
+        assertTrue(fetched is TrafficMapConfigResult.Success)
+        assertEquals(11, (fetched as TrafficMapConfigResult.Success).config.zoom)
+        assertTrue(fetched.config.configured)
+
+        val updated = apiClient.saveTrafficMapZoom(
+            serverUrl = "http://192.168.1.127:8000/api/health",
+            apiToken = "tok",
+            zoom = 12
+        )
+        assertTrue(updated is TrafficMapConfigResult.Success)
+        assertEquals(12, (updated as TrafficMapConfigResult.Success).config.zoom)
+
+        assertEquals("GET", requests[0].first)
+        assertEquals("http://192.168.1.127:8000/api/traffic/config", requests[0].second)
+        assertEquals("POST", requests[1].first)
+        assertEquals("http://192.168.1.127:8000/api/traffic/config", requests[1].second)
+        assertEquals("""{"zoom":12}""", requests[1].third)
     }
 }
