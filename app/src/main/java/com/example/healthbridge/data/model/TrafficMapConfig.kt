@@ -23,6 +23,7 @@ data class TrafficMapConfigResponse(
     val keyHint: String = "",
     val error: String? = null
 ) {
+    /** Converts the wire response into a clamped [TrafficMapConfig] UI model. */
     fun toConfig(): TrafficMapConfig = TrafficMapConfig(
         configured = configured,
         provider = provider,

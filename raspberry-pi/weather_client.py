@@ -507,6 +507,7 @@ class WeatherClient:
         refresh_seconds: int = 900,
         timeout_seconds: int = 10,
     ) -> None:
+        """Initialize the Open-Meteo client with JSON config path, cache TTL, and HTTP timeout."""
         self.config_file = config_file
         self.env_value = env_value
         self.refresh_seconds = max(60, refresh_seconds)

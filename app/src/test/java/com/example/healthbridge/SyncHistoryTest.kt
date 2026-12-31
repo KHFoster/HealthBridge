@@ -5,6 +5,7 @@ import com.example.healthbridge.data.model.SyncResultSnapshot
 import com.example.healthbridge.data.preferences.SyncSettings
 import com.example.healthbridge.data.preferences.appendSyncHistory
 import com.example.healthbridge.data.sync.describeWorkStopReason
+import com.example.healthbridge.data.sync.shouldRecordWorkStopReason
 import com.example.healthbridge.data.sync.shouldRunAlarmCatchUp
 import com.example.healthbridge.data.sync.shouldTriggerWifiReconnectSync
 import kotlinx.serialization.builtins.ListSerializer
@@ -139,5 +140,14 @@ class SyncHistoryTest {
         assertEquals("Network constraint dropped", describeWorkStopReason(WorkInfo.STOP_REASON_CONSTRAINT_CONNECTIVITY))
         assertEquals("App standby bucket", describeWorkStopReason(WorkInfo.STOP_REASON_APP_STANDBY))
         assertEquals("Stop code 999", describeWorkStopReason(999))
+    }
+
+    @Test
+    fun shouldRecordWorkStopReason_ignoresAppSelfCancellation() {
+        assertFalse(shouldRecordWorkStopReason(WorkInfo.STOP_REASON_CANCELLED_BY_APP))
+        assertFalse(shouldRecordWorkStopReason(WorkInfo.STOP_REASON_NOT_STOPPED))
+        assertTrue(shouldRecordWorkStopReason(WorkInfo.STOP_REASON_DEVICE_STATE))
+        assertTrue(shouldRecordWorkStopReason(WorkInfo.STOP_REASON_QUOTA))
+        assertTrue(shouldRecordWorkStopReason(WorkInfo.STOP_REASON_PREEMPT))
     }
 }

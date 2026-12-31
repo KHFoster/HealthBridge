@@ -1,17 +1,39 @@
 # HealthBridge
 
-A local-first bridge that reads **Samsung Health** data from an Android phone via **Health Connect** and pushes it to a self-hosted **Raspberry Pi 3** webserver for display on a **JRP7002 7" non-touch HDMI screen (1024×600)**.
+A local-first desk dashboard and companion Android app that bridges **Samsung Health** (via **Health Connect**), calendars, live weather, workouts, traffic/safety alerts, 3D printers, and home-server telemetry onto a self-hosted **Raspberry Pi 3** driving a **JRP7002 7" non-touch HDMI display (`1024×600`)** with **5 physical Cherry MX switches**.
 
-```text
-Samsung Health ──► Health Connect ──► HealthBridge (Android 17)
-                                           │
-                                 HTTP POST JSON (LAN)
-                                           ▼
-                      Raspberry Pi 3 (server.py + SQLite)
-                                           │
-                                           ▼
-                       JRP7002 7" Display (1024×600 Kiosk)
-```
+---
+
+## Software Architecture & System Overview
+
+![HealthBridge Software Architecture & Data Flow](docs/images/software-architecture.png)
+
+HealthBridge is split into three tightly decoupled layers that communicate over your private home LAN with **zero cloud relays** for personal health, printer, or homelab data:
+
+### 1. Android Companion App (`app/` — Kotlin + Jetpack Compose, `v0.9.5`)
+- **Data Collection (`HealthConnectRepository.kt`):** Queries Android's Health Connect API using deduplicated `aggregate()` calls (Steps, Distance, Calories, YTD Steps) and time-series records (Heart Rate, Resting HR, SpO2, Sleep Stages, Workouts, Weight/Body Fat), packaging them into a versioned `schemaVersion: 1` JSON `HealthPayload`.
+- **Three-Layer Background Sync (`SyncManager.kt`, `HealthSyncWorker.kt`, `SyncAlarmReceiver.kt`):**
+  1. **Periodic `WorkManager`** handles normal daytime intervals and exponential retries.
+  2. **Exact-Alarm Doze Watchdog (`SyncAlarmReceiver`)** (`AlarmManager.setExactAndAllowWhileIdle` via `SCHEDULE_EXACT_ALARM`, falling back to `setAndAllowWhileIdle`, + brief partial `WakeLock`) runs `syncOnce()` directly inside `goAsync()` during Android's Doze allowlist window so Samsung One UI App Standby and overnight Deep Doze cannot defer syncs—serialized with a `Mutex` to prevent concurrent trigger races.
+  3. **Wi-Fi Reconnect Catch-Up** (`ConnectivityManager.NetworkCallback` + `TRANSPORT_WIFI` one-time worker) syncs automatically whenever your phone returns home.
+- **State & Remote Pi Control (`HealthBridgeViewModel.kt`, `PiApiClient.kt`, `SyncPreferences.kt`):** Persists settings and a 25-entry **Sync Log** in Jetpack DataStore, checks Android 17 `ACCESS_LOCAL_NETWORK`, `isIgnoringBatteryOptimizations()`, and `canScheduleExactAlarms()` (with 1-tap **Set Unrestricted** / **Allow Alarms** cards + green status footer), and exposes 3 Material 3 tabs (**Bridge**, **Calendars**, **Settings**) to remotely manage Pi calendars, weather location, traffic map zoom, and workout sheet URLs over HTTP JSON.
+
+### 2. Raspberry Pi 3 Hub (`raspberry-pi/` — Pure Python 3 Stdlib, `v0.9.4`)
+- **Core Server (`server.py`):** A zero-dependency `ThreadingHTTPServer` (~25 MB RAM, no `pip` installs) running under `systemd`. Incoming Android health payloads are stored in **SQLite WAL mode** (auto-pruned to 200 snapshots to protect the microSD card), while all external/LAN feeds are cached in RAM. Private credentials and runtime configs live strictly in gitignored JSON/text files on the Pi so API keys never touch the browser.
+- **Modular Domain Clients:**
+  - `calendar_ics.py` & `weather_client.py` — RFC 5545 `.ics` recurrence parser (Google/Outlook) and Open-Meteo 7-day / 4-part daypart / hourly weather + sunrise/sunset.
+  - `workout_client.py` — Google Sheets calendar-grid CSV parser computing Today's session, Next Workout, Mon–Sun strip, and Big Three totals.
+  - `local_brief_client.py` — Parallel aggregator for NWS active alerts (`api.weather.gov`), Open-Meteo US AQI, RAM-cached server-side TomTom dark traffic flow/incident tile proxy + highway-prioritized incidents (with zero-key RSS fallback), and geo-scoped Local News.
+  - `bambu_client.py` — Persistent stdlib TLS MQTT subscribers (port `8883`) for dual Bambu Lab X1C printers + AMS/AMS 2 Pro, paired with cached on-demand `ffmpeg` RTSPS camera snapshots (port `322`).
+  - `homelab_client.py` & `homelab_agent.py` — Polls a lightweight stdlib agent on an Ubuntu home server (`:8787`) for CPU/RAM/Disk/Temp + `docker ps -a`, queries Pi-hole v6 over LAN HTTPS (`X-FTL-SID`), and runs a background LAN/WAN ping prober with rolling uptime sparklines.
+- **Physical Switch Input (`gpio_buttons.py`):** Monitors Pins 11, 13, 15, 16, and 18 (active-LOW to Pin 14 GND with internal pull-ups and 180 ms software debounce via `gpiozero` / `RPi.GPIO`) and fans presses out through a thread-safe `ButtonEventBroker` over **Server-Sent Events (`GET /api/events`)**—also triggerable remotely via `POST /api/buttons/1–5`.
+
+### 3. JRP7002 Kiosk Dashboard (`raspberry-pi/static/index.html` — Single-Tab `1024×600` SPA)
+- **Zero-Framework Frontend:** Self-contained HTML/CSS/JS with inline SVG charts and a pure Web Mercator Esri Dark Gray Canvas + TomTom tile renderer—no React/Chart.js/Leaflet CDN bundles, keeping Pi 3 Chromium memory low and startup fast.
+- **How App, Pi & Display Interact:**
+  1. The **Android app** pushes health data (`POST /api/health`) and configuration changes (`/api/calendar/sources`, `/api/weather/location`, `/api/traffic/config`, `/api/workout/config`) to `server.py` over LAN.
+  2. **Chromium** on the JRP7002 holds a single idle `EventSource("/api/events")` connection. Pressing a physical Cherry MX switch (or keyboard `1`–`5`) fires `pressButton(n)` in milliseconds—switching screens or cycling sub-views (`● ○` ⇄ `○ ●`).
+  3. **Power-Aware Polling & Auto-Scroll:** Background refresh timers and smooth list auto-scrolls automatically pause whenever a view is hidden or **Button 1 (Screen Off)** is active, resuming immediately when a view returns to screen. Each footer cross-checks `DASHBOARD_VERSION` against `/healthz` to flag partial deploys.
 
 ---
 
@@ -117,8 +139,8 @@ Editable SVG/HTML sources for the diagrams are saved in [`docs/source/`](docs/so
   - **Calories** (active energy + total energy including BMR estimate)
   - **Weight & Body Fat**
 - **Android 17 (API 37) ready:** declares and requests `ACCESS_LOCAL_NETWORK` at runtime so LAN calls to `.local` hostnames or local IPs work cleanly.
-- **Sync engine:** manual **Sync Now** button, periodic **WorkManager** background sync with a Doze-resilient `AlarmManager` watchdog (`setAndAllowWhileIdle`), automatic **Wi-Fi Reconnect** catch-up, reboot schedule recovery, and a 25-entry **Sync Log** on the Bridge tab.
-- **Material 3 UI (`v0.9.3`):** three-tab Compose app (**Bridge** dashboard + Sync Log, **Calendars** manager for Google/Outlook/iCloud `.ics` feeds, and **Settings** including **Weather Forecast Location**, **Traffic Map Zoom (`z9`–`z14`)**, **Workout Plan Google Sheets** sync control, and yearly step goal).
+- **Sync engine:** manual **Sync Now** button, periodic **WorkManager** background sync, a Doze-resilient `SyncAlarmReceiver` watchdog (`setAndAllowWhileIdle` + WakeLock direct sync), automatic **Wi-Fi Reconnect** catch-up, 1-tap **Unrestricted Battery** check, reboot schedule recovery, and a 25-entry **Sync Log** on the Bridge tab.
+- **Material 3 UI (`v0.9.5`):** three-tab Compose app (**Bridge** dashboard + Sync Log, **Calendars** manager for Google/Outlook/iCloud `.ics` feeds, and **Settings** including **Weather Forecast Location**, **Traffic Map Zoom (`z9`–`z14`)**, **Workout Plan Google Sheets** sync control, and yearly step goal).
 
 ### Raspberry Pi 3 Webserver & Dashboard (`raspberry-pi/`)
 - **Zero-dependency Python 3 server (`v0.9.4`)** (~20–30 MB RAM — no `pip` installs required):

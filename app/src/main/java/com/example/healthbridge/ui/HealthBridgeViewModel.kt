@@ -86,6 +86,8 @@ data class HealthBridgeUiState(
     ),
     val requiresLocalNetworkPermission: Boolean = false,
     val localNetworkPermissionGranted: Boolean = true,
+    val ignoringBatteryOptimizations: Boolean = true,
+    val canScheduleExactAlarms: Boolean = true,
     val latestSummary: HealthSummary? = null,
     val isLoadingPreview: Boolean = false,
     val isSyncing: Boolean = false,
@@ -104,13 +106,17 @@ data class HealthBridgeUiState(
 class HealthBridgeViewModel(
     private val container: AppContainer,
     private val requiresLocalNetworkPermission: Boolean,
-    initialLocalNetworkGranted: Boolean
+    initialLocalNetworkGranted: Boolean,
+    initialIgnoringBatteryOptimizations: Boolean,
+    initialCanScheduleExactAlarms: Boolean
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
         HealthBridgeUiState(
             requiresLocalNetworkPermission = requiresLocalNetworkPermission,
-            localNetworkPermissionGranted = initialLocalNetworkGranted
+            localNetworkPermissionGranted = initialLocalNetworkGranted,
+            ignoringBatteryOptimizations = initialIgnoringBatteryOptimizations,
+            canScheduleExactAlarms = initialCanScheduleExactAlarms
         )
     )
     val uiState: StateFlow<HealthBridgeUiState> = _uiState.asStateFlow()
@@ -138,11 +144,30 @@ class HealthBridgeViewModel(
         )
     }
 
-    /** Re-queries Health Connect permissions and reloads the on-device metric summary preview. */
-    fun refreshState(localNetworkGranted: Boolean) {
-        _uiState.update { it.copy(localNetworkPermissionGranted = localNetworkGranted) }
+    /** Re-queries Health Connect permissions, battery/alarm state, and the metric summary preview. */
+    fun refreshState(
+        localNetworkGranted: Boolean,
+        ignoringBatteryOptimizations: Boolean = _uiState.value.ignoringBatteryOptimizations,
+        canScheduleExactAlarms: Boolean = _uiState.value.canScheduleExactAlarms
+    ) {
+        val wasExact = _uiState.value.canScheduleExactAlarms
+        val wasUnrestricted = _uiState.value.ignoringBatteryOptimizations
+        _uiState.update {
+            it.copy(
+                localNetworkPermissionGranted = localNetworkGranted,
+                ignoringBatteryOptimizations = ignoringBatteryOptimizations,
+                canScheduleExactAlarms = canScheduleExactAlarms
+            )
+        }
+        // Re-arm the watchdog alarm immediately if the user just granted Unrestricted or Exact Alarms.
+        val settings = _uiState.value.settings
+        if (settings.autoSyncEnabled &&
+            ((!wasExact && canScheduleExactAlarms) || (!wasUnrestricted && ignoringBatteryOptimizations))
+        ) {
+            container.syncManager.scheduleNextAlarm(settings)
+        }
         viewModelScope.launch {
-            refreshPermissionsAndPreview(_uiState.value.settings)
+            refreshPermissionsAndPreview(settings)
         }
     }
 
@@ -959,18 +984,22 @@ class HealthBridgeViewModel(
         _uiState.update { it.copy(statusBanner = null) }
     }
 
-    /** Manual [ViewModelProvider.Factory] injecting [AppContainer] and API 37 LAN state. */
+    /** Manual [ViewModelProvider.Factory] injecting [AppContainer] and runtime platform state. */
     class Factory(
         private val container: AppContainer,
         private val requiresLocalNetworkPermission: Boolean,
-        private val initialLocalNetworkGranted: Boolean
+        private val initialLocalNetworkGranted: Boolean,
+        private val initialIgnoringBatteryOptimizations: Boolean,
+        private val initialCanScheduleExactAlarms: Boolean
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return HealthBridgeViewModel(
                 container = container,
                 requiresLocalNetworkPermission = requiresLocalNetworkPermission,
-                initialLocalNetworkGranted = initialLocalNetworkGranted
+                initialLocalNetworkGranted = initialLocalNetworkGranted,
+                initialIgnoringBatteryOptimizations = initialIgnoringBatteryOptimizations,
+                initialCanScheduleExactAlarms = initialCanScheduleExactAlarms
             ) as T
         }
     }

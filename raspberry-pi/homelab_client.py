@@ -40,6 +40,7 @@ _PING_MS_RE = re.compile(r"time[=<]\s*([0-9]+(?:\.[0-9]+)?)\s*ms", re.IGNORECASE
 
 
 def _utc_now_iso() -> str:
+    """Return the current UTC timestamp formatted as an ISO-8601 string ending in 'Z'."""
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
@@ -239,6 +240,7 @@ class HomelabManager:
         start_prober: bool = True,
         probe_interval_sec: float = DEFAULT_PROBE_INTERVAL_SEC,
     ) -> None:
+        """Initialize the homelab telemetry manager and start the background LAN ping prober."""
         self.config_file = config_file
         self._start_prober = start_prober
         self._probe_interval_sec = max(5.0, probe_interval_sec)
@@ -260,6 +262,7 @@ class HomelabManager:
         self.reload()
 
     def _load_config_from_disk(self) -> dict[str, Any]:
+        """Read `homelab_config.json` from disk, returning `{}` if missing or malformed."""
         if self.config_file is None or not self.config_file.is_file():
             return {}
         try:
@@ -306,6 +309,7 @@ class HomelabManager:
         self._stop_event.set()
 
     def is_configured(self) -> bool:
+        """Return True when an Ubuntu agent, Pi-hole URL, or LAN host list is configured."""
         with self._lock:
             return bool(self._config.get("agentUrl") or self._config.get("piholeUrl") or self._config.get("hosts"))
 
@@ -368,6 +372,7 @@ class HomelabManager:
         return self.get_config_redacted()
 
     def _probe_loop(self) -> None:
+        """Background loop periodically probing all configured LAN/WAN hosts for latency and uptime."""
         while not self._stop_event.is_set():
             with self._lock:
                 hosts = list(self._config.get("hosts") or [])
@@ -376,6 +381,7 @@ class HomelabManager:
             self._stop_event.wait(self._probe_interval_sec)
 
     def _probe_hosts_once(self, hosts: list[dict[str, Any]]) -> None:
+        """Probe every configured host in parallel and append `(online, ms)` to its rolling history."""
         def _run_one(h: dict[str, Any]) -> tuple[str, bool, float | None]:
             addr = str(h.get("address") or "").strip()
             port = h.get("port") if isinstance(h.get("port"), int) else None
@@ -393,6 +399,7 @@ class HomelabManager:
             self._last_probe_at = now_iso
 
     def _fetch_agent_metrics(self, force: bool) -> dict[str, Any]:
+        """Fetch cached or fresh CPU/RAM/Disk/Temp + Docker metrics from `homelab_agent.py`."""
         with self._lock:
             agent_url = str(self._config.get("agentUrl") or "").strip()
             agent_token = str(self._config.get("agentToken") or "").strip()
@@ -462,6 +469,7 @@ class HomelabManager:
         return ctx
 
     def _pihole_authenticate(self, base_url: str, password: str) -> str | None:
+        """Authenticate against Pi-hole v6 `/api/auth` and return a session ID (`X-FTL-SID`)."""
         if not password:
             return None
         auth_req = Request(
@@ -478,6 +486,7 @@ class HomelabManager:
         return None
 
     def _fetch_pihole_stats(self, force: bool) -> dict[str, Any]:
+        """Fetch cached or fresh Pi-hole v6 summary stats with automatic `http:// -> https://` fallback."""
         with self._lock:
             base_url = str(self._config.get("piholeUrl") or "").strip().rstrip("/")
             password = str(self._config.get("piholePassword") or "").strip()
@@ -553,6 +562,7 @@ class HomelabManager:
         return result
 
     def _build_hosts_snapshot(self) -> list[dict[str, Any]]:
+        """Compile per-host online state, average latency, uptime %, and sparkline samples."""
         with self._lock:
             hosts_cfg = list(self._config.get("hosts") or [])
             histories = {addr: list(ring) for addr, ring in self._host_history.items()}

@@ -37,15 +37,18 @@ _HUMIDITY_INDEX_TO_PCT = {1: 65, 2: 50, 3: 35, 4: 22, 5: 12}
 
 
 def _utc_now_iso() -> str:
+    """Return the current UTC timestamp formatted as an ISO-8601 string ending in 'Z'."""
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def _slugify_id(raw: str) -> str:
+    """Convert a printer display name into a URL-safe lowercase slug identifier."""
     slug = re.sub(r"[^a-z0-9]+", "-", raw.strip().lower()).strip("-")
     return slug[:32] or "printer"
 
 
 def _parse_float(value: Any) -> float | None:
+    """Safely coerce a Bambu telemetry field to `float`, returning `None` if blank or invalid."""
     if value is None or value == "":
         return None
     try:
@@ -55,6 +58,7 @@ def _parse_float(value: Any) -> float | None:
 
 
 def _parse_int(value: Any) -> int | None:
+    """Safely coerce a numeric telemetry field to the nearest `int`, or `None` if missing."""
     val = _parse_float(value)
     return int(round(val)) if val is not None else None
 
@@ -98,6 +102,7 @@ def _encode_mqtt_remaining_length(length: int) -> bytes:
 
 
 def _mqtt_str(text: str) -> bytes:
+    """Encode a UTF-8 string with a 2-byte big-endian length prefix per MQTT 3.1.1."""
     data = text.encode("utf-8")
     return struct.pack("!H", len(data)) + data
 
@@ -205,6 +210,7 @@ def merge_bambu_delta(state: dict[str, Any], message: dict[str, Any]) -> None:
 
 
 def _normalize_state(raw_gcode_state: Any, connected: bool) -> str:
+    """Map Bambu MQTT `gcode_state` strings to canonical dashboard states (`PRINTING`, `IDLE`, etc.)."""
     if not connected:
         return "OFFLINE"
     raw = str(raw_gcode_state or "").strip().upper()
@@ -517,6 +523,7 @@ class _BambuPrinterWorker:
         snapshot_cache_sec: float = DEFAULT_SNAPSHOT_CACHE_SEC,
         start_thread: bool = True,
     ) -> None:
+        """Initialize state and optionally start the TLS MQTT listener thread for one printer."""
         self.config = dict(config)
         self.snapshot_cache_sec = snapshot_cache_sec
         self._lock = threading.Lock()
@@ -542,9 +549,11 @@ class _BambuPrinterWorker:
             self._thread.start()
 
     def stop(self) -> None:
+        """Signal the background MQTT worker loop to disconnect and exit."""
         self._stop_event.set()
 
     def get_normalized_state(self) -> dict[str, Any]:
+        """Return a thread-safe snapshot of normalized printer temps, job progress, and AMS data."""
         with self._lock:
             state_copy = copy.deepcopy(self._raw_state)
             connected = self._connected
@@ -619,6 +628,7 @@ class _BambuPrinterWorker:
             return None, "Camera unavailable (enable LAN Liveview on X1C)"
 
     def _run_loop(self) -> None:
+        """Maintain a persistent TLS MQTT connection with exponential reconnect backoff."""
         backoff = 3.0
         while not self._stop_event.is_set():
             sock: ssl.SSLSocket | None = None
@@ -686,6 +696,7 @@ class _BambuPrinterWorker:
             backoff = min(30.0, backoff * 1.6)
 
     def _handle_publish(self, sock: ssl.SSLSocket, pkt_hdr: int, body: bytes) -> None:
+        """Decode an incoming MQTT PUBLISH packet, send QoS-1 PUBACK if needed, and merge JSON delta."""
         if len(body) < 2:
             return
         topic_len = struct.unpack("!H", body[:2])[0]
@@ -727,6 +738,7 @@ class BambuManager:
         config_file: Path | None = None,
         start_workers: bool = True,
     ) -> None:
+        """Load `bambu_printers.json` and optionally start per-printer MQTT worker threads."""
         self.config_file = config_file
         self._start_workers = start_workers
         self._lock = threading.Lock()
@@ -735,6 +747,7 @@ class BambuManager:
         self.reload()
 
     def _load_configs_from_disk(self) -> list[dict[str, Any]]:
+        """Parse configured printers from `bambu_printers.json`, skipping incomplete entries."""
         if self.config_file is None or not self.config_file.is_file():
             return []
         try:
@@ -795,6 +808,7 @@ class BambuManager:
             self._workers = {}
 
     def is_configured(self) -> bool:
+        """Return True when at least one Bambu printer is configured."""
         with self._lock:
             return len(self._configs) > 0
 

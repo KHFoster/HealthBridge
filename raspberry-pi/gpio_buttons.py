@@ -42,6 +42,7 @@ DEFAULT_GPIO_ENABLED = os.environ.get("HEALTHBRIDGE_GPIO_ENABLED", "1").strip().
 
 
 def _utc_now_iso() -> str:
+    """Return the current UTC timestamp formatted as an ISO-8601 string ending in 'Z'."""
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
@@ -49,6 +50,7 @@ class ButtonEventBroker:
     """Thread-safe pub/sub broker fanning debounced button presses out to SSE dashboard clients."""
 
     def __init__(self, debounce_seconds: float = DEFAULT_DEBOUNCE_SEC) -> None:
+        """Initialize the broker with per-button software debounce and empty subscriber set."""
         self.debounce_seconds = max(0.0, float(debounce_seconds))
         self._lock = threading.Lock()
         self._subscribers: set[queue.Queue[dict[str, Any] | None]] = set()
@@ -73,6 +75,7 @@ class ButtonEventBroker:
             self._subscribers.discard(q)
 
     def subscriber_count(self) -> int:
+        """Return the number of currently connected SSE dashboard clients."""
         with self._lock:
             return len(self._subscribers)
 
@@ -119,6 +122,7 @@ class ButtonEventBroker:
         return event
 
     def stats(self) -> dict[str, Any]:
+        """Return subscriber count, total press count, last event, and debounce setting."""
         with self._lock:
             return {
                 "subscribers": len(self._subscribers),
@@ -153,6 +157,7 @@ class GpioButtonListener:
         button_pins: dict[int, int] | None = None,
         enabled: bool = DEFAULT_GPIO_ENABLED,
     ) -> None:
+        """Configure the BCM pin map and bind GPIO callbacks when enabled on a Raspberry Pi."""
         self.broker = broker
         self.button_pins: dict[int, int] = dict(button_pins or DEFAULT_BUTTON_PINS)
         self.enabled = bool(enabled)
@@ -167,6 +172,7 @@ class GpioButtonListener:
             self._start()
 
     def _on_hardware_press(self, button_num: int) -> None:
+        """Forward a physical falling-edge press through the debounced broker and log it."""
         event = self.broker.emit(button_num, source="gpio", bypass_debounce=False)
         if event is not None:
             sys.stdout.write(
@@ -176,6 +182,7 @@ class GpioButtonListener:
             sys.stdout.flush()
 
     def _start(self) -> None:
+        """Bind active-LOW internal pull-up pins using `gpiozero`, falling back to `RPi.GPIO`."""
         # 1. Preferred on Raspberry Pi OS Bookworm / Trixie / Bullseye: built-in `gpiozero`.
         try:
             from gpiozero import Button  # type: ignore[import-not-found]

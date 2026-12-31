@@ -46,23 +46,31 @@ class HealthSyncWorker(
         val outcome = try {
             syncManager.syncOnce(trigger = trigger)
         } catch (ce: CancellationException) {
-            // Persist the OS stop reason on a non-cancellable context so interrupted runs
-            // never vanish silently from the Sync Log.
-            val reason = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                describeWorkStopReason(stopReason)
+            // Log OS-initiated stop reasons (Doze, quota, timeout, preemption), but skip
+            // intentional app self-cancellations (e.g., cancelling Wi-Fi Reconnect after another
+            // sync just succeeded) so they never overwrite a green sync with a false failure.
+            val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                stopReason
             } else {
-                "Cancelled by system"
+                WorkInfo.STOP_REASON_UNKNOWN
             }
-            withContext(NonCancellable) {
-                runCatching {
-                    app.container.preferences.recordSyncResult(
-                        SyncResultSnapshot(
-                            timestampEpochMs = System.currentTimeMillis(),
-                            success = false,
-                            message = "Interrupted by Android ($reason)",
-                            trigger = trigger
+            if (shouldRecordWorkStopReason(code)) {
+                val reason = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    describeWorkStopReason(code)
+                } else {
+                    "Cancelled by system"
+                }
+                withContext(NonCancellable) {
+                    runCatching {
+                        app.container.preferences.recordSyncResult(
+                            SyncResultSnapshot(
+                                timestampEpochMs = System.currentTimeMillis(),
+                                success = false,
+                                message = "Interrupted by Android ($reason)",
+                                trigger = trigger
+                            )
                         )
-                    )
+                    }
                 }
             }
             throw ce
@@ -95,6 +103,14 @@ class HealthSyncWorker(
         private const val MAX_RETRY_ATTEMPTS = 3
     }
 }
+
+/**
+ * Returns false for intentional app self-cancellations (e.g. `cancelWifiReconnectSync()` after a
+ * concurrent sync succeeds) so they do not overwrite a successful sync with a false error.
+ */
+internal fun shouldRecordWorkStopReason(reason: Int): Boolean =
+    reason != WorkInfo.STOP_REASON_CANCELLED_BY_APP &&
+        reason != WorkInfo.STOP_REASON_NOT_STOPPED
 
 /** Converts Android `WorkInfo.STOP_REASON_*` codes into concise, human-readable Sync Log labels. */
 internal fun describeWorkStopReason(reason: Int): String = when (reason) {

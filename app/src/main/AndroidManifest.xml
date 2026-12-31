@@ -7,6 +7,12 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Re-arms background sync alarm & WorkManager schedule after overnight phone reboots -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Brief CPU wake lock while SyncAlarmReceiver executes an overnight Doze sync -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Allows 1-tap prompt to set Battery -> Unrestricted so Samsung One UI / Doze won't defer syncs -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Allows exact Doze watchdog alarms so Samsung One UI cannot batch/defer syncs for hours -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <!-- Health Connect read permissions covering all six synced metric categories -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />

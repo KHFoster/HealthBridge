@@ -859,6 +859,7 @@ class CalendarClient:
         refresh_seconds: int = 300,
         timeout_seconds: int = 10,
     ) -> None:
+        """Initialize the caching iCal client with feed file path, refresh TTL, and HTTP timeout."""
         self.config_file = config_file
         self.env_value = env_value
         self.refresh_seconds = max(30, refresh_seconds)

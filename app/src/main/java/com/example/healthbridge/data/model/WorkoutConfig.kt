@@ -25,6 +25,7 @@ data class WorkoutConfigResponse(
     val envManaged: Boolean = false,
     val error: String? = null
 ) {
+    /** Converts the wire response into a UI-ready [WorkoutConfig] snapshot. */
     fun toConfig(): WorkoutConfig = WorkoutConfig(
         configured = configured,
         sheetName = sheetName,

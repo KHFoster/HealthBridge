@@ -355,6 +355,7 @@ class PiApiClient(
             }.getOrDefault(false)
         }
 
+    /** Builds an OkHttp [Request.Builder] with HealthBridge User-Agent and optional Bearer auth. */
     private fun buildAuthedRequest(url: String, apiToken: String): Request.Builder {
         val builder = Request.Builder()
             .url(url)
@@ -366,6 +367,7 @@ class PiApiClient(
         return builder
     }
 
+    /** Executes a calendar-sources CRUD call and maps HTTP/network errors to [CalendarSourcesResult]. */
     private fun executeCalendarSourcesCall(request: Request): CalendarSourcesResult {
         return try {
             httpClient.newCall(request).execute().use { response ->
@@ -472,6 +474,7 @@ class PiApiClient(
             }.getOrDefault(false)
         }
 
+    /** Executes a weather-location CRUD call and maps HTTP/network errors to [WeatherLocationResult]. */
     private fun executeWeatherLocationCall(request: Request): WeatherLocationResult {
         return try {
             httpClient.newCall(request).execute().use { response ->
@@ -619,6 +622,7 @@ class PiApiClient(
         }
     }
 
+    /** Executes a workout-config CRUD call and maps HTTP/network errors to [WorkoutConfigResult]. */
     private fun executeWorkoutConfigCall(request: Request): WorkoutConfigResult {
         return try {
             httpClient.newCall(request).execute().use { response ->
@@ -691,6 +695,7 @@ class PiApiClient(
         executeTrafficMapConfigCall(request)
     }
 
+    /** Executes a traffic-map config call and maps HTTP/network errors to [TrafficMapConfigResult]. */
     private fun executeTrafficMapConfigCall(request: Request): TrafficMapConfigResult {
         return try {
             httpClient.newCall(request).execute().use { response ->

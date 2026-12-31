@@ -48,6 +48,7 @@ _NUMBER_WEIGHT_RE = re.compile(r"^\d{2,3}(?:\.\d+)?(?:\s*(?:lbs?|kg))?$", re.IGN
 
 
 def _utc_now_iso() -> str:
+    """Return the current UTC timestamp formatted as an ISO-8601 string ending in 'Z'."""
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
@@ -126,6 +127,7 @@ def parse_sheet_date(value: str) -> date | None:
 
 
 def _parse_float(value: str) -> float | None:
+    """Parse a spreadsheet numeric cell (stripping commas) into `float`, or `None` if blank."""
     text = (value or "").strip().replace(",", "")
     if not text:
         return None
@@ -136,6 +138,7 @@ def _parse_float(value: str) -> float | None:
 
 
 def _cell(row: list[str], idx: int) -> str:
+    """Safely read and strip cell `idx` from a CSV row, returning `""` if out of bounds."""
     if idx < 0 or idx >= len(row):
         return ""
     return row[idx].strip()
@@ -507,6 +510,7 @@ def parse_workout_csv(csv_text: str) -> dict[str, Any]:
 
 
 def _empty_day_entry(target_date: date) -> dict[str, Any]:
+    """Build a default Rest Day payload when `target_date` has no lifts or cardio in the sheet."""
     return {
         "date": target_date.isoformat(),
         "weekday": WEEKDAY_LABELS[target_date.weekday()],
@@ -527,6 +531,7 @@ def _empty_day_entry(target_date: date) -> dict[str, Any]:
 
 
 def _relative_days_label(days_away: int) -> str:
+    """Format an integer day delta as `'Today'`, `'Tomorrow'`, or `'In N days'`."""
     if days_away <= 0:
         return "Today"
     if days_away == 1:
@@ -764,6 +769,7 @@ class WorkoutClient:
         refresh_seconds: int = DEFAULT_WORKOUT_REFRESH_SEC,
         env_url: str | None = None,
     ) -> None:
+        """Initialize the Google Sheets workout client with JSON config path and RAM cache TTL."""
         self.config_file = Path(config_file)
         self.default_refresh_seconds = max(60, int(refresh_seconds))
         self._env_url = (
@@ -778,6 +784,7 @@ class WorkoutClient:
         self._last_error: str | None = None
 
     def _load_file_config(self) -> dict[str, Any]:
+        """Read `workout_config.json` from disk, returning `{}` if missing or invalid."""
         if not self.config_file.is_file():
             return {}
         try:
@@ -803,10 +810,12 @@ class WorkoutClient:
         return saved_url, sheet_name, refresh_sec, False
 
     def is_configured(self) -> bool:
+        """Return True when a Google Sheets CSV URL is configured via file or environment."""
         url, _, _, _ = self._effective_config()
         return bool(url)
 
     def get_config_redacted(self) -> dict[str, Any]:
+        """Return workout config metadata without exposing the raw Google Sheets link."""
         url, sheet_name, refresh_sec, env_managed = self._effective_config()
         parsed_host = urlparse(url).netloc if url else ""
         return {
@@ -824,6 +833,7 @@ class WorkoutClient:
         sheet_name: str | None = None,
         refresh_seconds: int | None = None,
     ) -> dict[str, Any]:
+        """Validate, normalize, and persist the Google Sheets CSV URL to `workout_config.json`."""
         normalized_url = normalize_google_sheets_csv_url(raw_url)
         existing = self._load_file_config()
         final_name = (
@@ -852,6 +862,7 @@ class WorkoutClient:
         return self.get_config_redacted()
 
     def clear_config(self) -> dict[str, Any]:
+        """Delete `workout_config.json` and clear the in-memory parsed workout cache."""
         with self._lock:
             if self.config_file.is_file():
                 self.config_file.unlink()
@@ -862,6 +873,7 @@ class WorkoutClient:
         return self.get_config_redacted()
 
     def _fetch_csv(self, csv_url: str) -> str:
+        """Download the published Google Sheets CSV with size limit and HTML sign-in detection."""
         req = Request(
             csv_url,
             headers={"User-Agent": "HealthBridge/0.9.2 (+RaspberryPi)"},

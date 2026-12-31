@@ -1,9 +1,13 @@
 package com.example.healthbridge
 
+import android.annotation.SuppressLint
+import android.app.AlarmManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -37,7 +41,9 @@ class MainActivity : ComponentActivity() {
         HealthBridgeViewModel.Factory(
             container = app.container,
             requiresLocalNetworkPermission = requiresLocalNetworkPermission,
-            initialLocalNetworkGranted = isLocalNetworkPermissionGranted()
+            initialLocalNetworkGranted = isLocalNetworkPermissionGranted(),
+            initialIgnoringBatteryOptimizations = isIgnoringBatteryOptimizations(),
+            initialCanScheduleExactAlarms = canScheduleExactAlarms()
         )
     }
 
@@ -45,7 +51,11 @@ class MainActivity : ComponentActivity() {
     private val requestHealthPermissionsLauncher = registerForActivityResult(
         PermissionController.createRequestPermissionResultContract()
     ) {
-        viewModel.refreshState(isLocalNetworkPermissionGranted())
+        viewModel.refreshState(
+            localNetworkGranted = isLocalNetworkPermissionGranted(),
+            ignoringBatteryOptimizations = isIgnoringBatteryOptimizations(),
+            canScheduleExactAlarms = canScheduleExactAlarms()
+        )
     }
 
     /** Requests Android 17's `ACCESS_LOCAL_NETWORK` permission so LAN calls to the Pi are allowed. */
@@ -65,11 +75,19 @@ class MainActivity : ComponentActivity() {
                 HealthBridgeScreen(
                     uiState = uiState,
                     onSyncNow = viewModel::syncNow,
-                    onRefresh = { viewModel.refreshState(isLocalNetworkPermissionGranted()) },
+                    onRefresh = {
+                        viewModel.refreshState(
+                            localNetworkGranted = isLocalNetworkPermissionGranted(),
+                            ignoringBatteryOptimizations = isIgnoringBatteryOptimizations(),
+                            canScheduleExactAlarms = canScheduleExactAlarms()
+                        )
+                    },
                     onRequestHealthPermissions = ::launchHealthPermissions,
                     onOpenHealthConnectSettings = ::openHealthConnectSettings,
                     onInstallOrUpdateHealthConnect = ::openHealthConnectPlayStore,
                     onRequestLocalNetworkPermission = ::requestLocalNetworkAccess,
+                    onRequestIgnoreBatteryOptimizations = ::requestIgnoreBatteryOptimizations,
+                    onRequestExactAlarmPermission = ::requestExactAlarmPermission,
                     onSaveServerConfig = viewModel::saveServerConfig,
                     onTestConnection = viewModel::testConnection,
                     onToggleAutoSync = viewModel::setAutoSyncEnabled,
@@ -97,10 +115,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Re-checks Health Connect and LAN permissions whenever the user returns from system settings. */
+    /** Re-checks Health Connect, LAN, battery, and exact alarm permissions on resume. */
     override fun onResume() {
         super.onResume()
-        viewModel.refreshState(isLocalNetworkPermissionGranted())
+        viewModel.refreshState(
+            localNetworkGranted = isLocalNetworkPermissionGranted(),
+            ignoringBatteryOptimizations = isIgnoringBatteryOptimizations(),
+            canScheduleExactAlarms = canScheduleExactAlarms()
+        )
     }
 
     /** Requests all enabled Health Connect category, background, and history read permissions. */
@@ -145,6 +167,46 @@ class MainActivity : ComponentActivity() {
     private fun requestLocalNetworkAccess() {
         if (requiresLocalNetworkPermission) {
             requestLocalNetworkLauncher.launch(ACCESS_LOCAL_NETWORK_PERMISSION)
+        }
+    }
+
+    /** Returns true when Android/Samsung has set HealthBridge to Unrestricted (ignoring Doze battery optimization). */
+    private fun isIgnoringBatteryOptimizations(): Boolean {
+        val pm = getSystemService(POWER_SERVICE) as? PowerManager ?: return true
+        return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    /** Opens the 1-tap system dialog to exempt HealthBridge from Doze battery restrictions. */
+    @SuppressLint("BatteryLife")
+    private fun requestIgnoreBatteryOptimizations() {
+        val directIntent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+            data = "package:$packageName".toUri()
+        }
+        val fallbackIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = "package:$packageName".toUri()
+        }
+        runCatching { startActivity(directIntent) }
+            .onFailure { runCatching { startActivity(fallbackIntent) } }
+    }
+
+    /** Returns true when Android permits exact Doze watchdog alarms (`SCHEDULE_EXACT_ALARM` or Unrestricted). */
+    private fun canScheduleExactAlarms(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val am = getSystemService(ALARM_SERVICE) as? AlarmManager ?: return false
+        return am.canScheduleExactAlarms()
+    }
+
+    /** Opens Android's "Alarms & reminders" permission screen for HealthBridge on Android 12+. */
+    private fun requestExactAlarmPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                data = "package:$packageName".toUri()
+            }
+            val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = "package:$packageName".toUri()
+            }
+            runCatching { startActivity(intent) }
+                .onFailure { runCatching { startActivity(fallback) } }
         }
     }
 

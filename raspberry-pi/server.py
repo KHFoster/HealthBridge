@@ -266,6 +266,7 @@ class HealthBridgeServer(ThreadingHTTPServer):
         gpio_listener: GpioButtonListener | None = None,
         gpio_enabled: bool = DEFAULT_GPIO_ENABLED,
     ) -> None:
+        """Initialize the HTTP server and wire all domain clients, SQLite DB, and GPIO/SSE broker."""
         self.db = db
         self.api_token = api_token
         self.max_body_bytes = max_body_bytes

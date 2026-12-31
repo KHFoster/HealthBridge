@@ -21,6 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -120,6 +122,8 @@ fun HealthBridgeScreen(
     onOpenHealthConnectSettings: () -> Unit,
     onInstallOrUpdateHealthConnect: () -> Unit,
     onRequestLocalNetworkPermission: () -> Unit,
+    onRequestIgnoreBatteryOptimizations: () -> Unit,
+    onRequestExactAlarmPermission: () -> Unit,
     onSaveServerConfig: (String, String) -> Unit,
     onTestConnection: (String, String) -> Unit,
     onToggleAutoSync: (Boolean) -> Unit,
@@ -227,6 +231,8 @@ fun HealthBridgeScreen(
                 onRequestHealthPermissions = onRequestHealthPermissions,
                 onInstallOrUpdateHealthConnect = onInstallOrUpdateHealthConnect,
                 onRequestLocalNetworkPermission = onRequestLocalNetworkPermission,
+                onRequestIgnoreBatteryOptimizations = onRequestIgnoreBatteryOptimizations,
+                onRequestExactAlarmPermission = onRequestExactAlarmPermission,
                 onTestConnection = {
                     onTestConnection(uiState.settings.serverUrl, uiState.settings.apiToken)
                 },
@@ -280,6 +286,8 @@ private fun DashboardContent(
     onRequestHealthPermissions: () -> Unit,
     onInstallOrUpdateHealthConnect: () -> Unit,
     onRequestLocalNetworkPermission: () -> Unit,
+    onRequestIgnoreBatteryOptimizations: () -> Unit,
+    onRequestExactAlarmPermission: () -> Unit,
     onTestConnection: () -> Unit,
     onOpenSettings: () -> Unit,
     onClearSyncLog: () -> Unit
@@ -339,6 +347,32 @@ private fun DashboardContent(
                     buttonLabel = "Allow Access",
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     onClick = onRequestLocalNetworkPermission
+                )
+            }
+        }
+
+        if (uiState.settings.autoSyncEnabled && !uiState.ignoringBatteryOptimizations) {
+            item {
+                ActionCard(
+                    icon = Icons.Outlined.BatteryAlert,
+                    title = "Disable Battery Optimization",
+                    description = "Android / Samsung One UI is restricting HealthBridge in App Standby & Deep Doze, which can pause syncs for hours. Set battery to Unrestricted.",
+                    buttonLabel = "Set Unrestricted",
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    onClick = onRequestIgnoreBatteryOptimizations
+                )
+            }
+        }
+
+        if (uiState.settings.autoSyncEnabled && !uiState.canScheduleExactAlarms) {
+            item {
+                ActionCard(
+                    icon = Icons.Outlined.Alarm,
+                    title = "Allow Exact Sync Alarms",
+                    description = "Exact alarms keep background syncs firing on schedule even when Samsung One UI throttles periodic jobs.",
+                    buttonLabel = "Allow Alarms",
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    onClick = onRequestExactAlarmPermission
                 )
             }
         }
@@ -1800,17 +1834,36 @@ private fun SettingsContent(
         }
 
         item {
-            Row(
+            val batteryLabel = if (uiState.ignoringBatteryOptimizations) {
+                "Battery: Unrestricted"
+            } else {
+                "Battery: Optimized"
+            }
+            val alarmLabel = if (uiState.canScheduleExactAlarms) {
+                "Exact Alarms: Allowed"
+            } else {
+                "Exact Alarms: Restricted"
+            }
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
                     text = "HealthBridge Android v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "$batteryLabel • $alarmLabel",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (uiState.ignoringBatteryOptimizations && uiState.canScheduleExactAlarms) {
+                        StatusSuccess
+                    } else {
+                        StatusWarning
+                    }
                 )
             }
         }
@@ -2265,6 +2318,8 @@ private fun HealthBridgeDashboardPreview() {
             onOpenHealthConnectSettings = {},
             onInstallOrUpdateHealthConnect = {},
             onRequestLocalNetworkPermission = {},
+            onRequestIgnoreBatteryOptimizations = {},
+            onRequestExactAlarmPermission = {},
             onSaveServerConfig = { _, _ -> },
             onTestConnection = { _, _ -> },
             onToggleAutoSync = {},

@@ -29,6 +29,8 @@ import com.example.healthbridge.data.preferences.SyncPreferencesRepository
 import com.example.healthbridge.data.preferences.SyncSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
@@ -56,6 +58,9 @@ class SyncManager(
     /** Tracks the last Wi-Fi reconnect trigger timestamp to debounce rapid Wi-Fi handoffs. */
     private val lastReconnectEnqueueMs = AtomicLong(0L)
 
+    /** Serializes concurrent sync triggers (Manual, Background, Alarm, Wi-Fi Reconnect). */
+    private val syncMutex = Mutex()
+
     /**
      * Executes a single end-to-end sync cycle:
      * 1. Reads current [SyncSettings] from DataStore.
@@ -63,7 +68,7 @@ class SyncManager(
      * 3. Reads & aggregates Health Connect records into a [HealthPayload].
      * 4. Uploads the payload to the Raspberry Pi and records the [SyncResultSnapshot].
      */
-    suspend fun syncOnce(trigger: String = "Manual"): SyncOutcome {
+    suspend fun syncOnce(trigger: String = "Manual"): SyncOutcome = syncMutex.withLock {
         val settings = preferences.settings.first()
         val nowMs = System.currentTimeMillis()
 
@@ -75,7 +80,7 @@ class SyncManager(
                 trigger = trigger
             )
             preferences.recordSyncResult(snapshot)
-            return SyncOutcome(snapshot)
+            return@withLock SyncOutcome(snapshot)
         }
 
         val availability = healthConnect.getAvailability()
@@ -91,7 +96,7 @@ class SyncManager(
                 trigger = trigger
             )
             preferences.recordSyncResult(snapshot)
-            return SyncOutcome(snapshot)
+            return@withLock SyncOutcome(snapshot)
         }
 
         val payload = try {
@@ -112,7 +117,7 @@ class SyncManager(
                 trigger = trigger
             )
             preferences.recordSyncResult(snapshot)
-            return SyncOutcome(snapshot)
+            return@withLock SyncOutcome(snapshot)
         } catch (e: Exception) {
             val snapshot = SyncResultSnapshot(
                 timestampEpochMs = nowMs,
@@ -121,7 +126,7 @@ class SyncManager(
                 trigger = trigger
             )
             preferences.recordSyncResult(snapshot)
-            return SyncOutcome(snapshot, isRetryable = true)
+            return@withLock SyncOutcome(snapshot, isRetryable = true)
         }
 
         return when (val upload = apiClient.uploadHealthPayload(
@@ -174,6 +179,10 @@ class SyncManager(
         enqueuePeriodicAndAlarm(settings, policy = ExistingPeriodicWorkPolicy.UPDATE)
     }
 
+    /**
+     * Registers or cancels both the periodic [WorkManager] request and the [AlarmManager]
+     * Doze watchdog using the requested [ExistingPeriodicWorkPolicy].
+     */
     private fun enqueuePeriodicAndAlarm(
         settings: SyncSettings,
         policy: ExistingPeriodicWorkPolicy
@@ -208,8 +217,11 @@ class SyncManager(
     }
 
     /**
-     * Arms an inexact Doze-resilient [AlarmManager.setAndAllowWhileIdle] watchdog matching
-     * [SyncSettings.syncIntervalMinutes] so Samsung One UI Deep Doze cannot silently stall overnight syncs.
+     * Arms a Doze-resilient [AlarmManager] watchdog matching [SyncSettings.syncIntervalMinutes].
+     *
+     * Prefers [AlarmManager.setExactAndAllowWhileIdle] when exact alarms are permitted (either via
+     * `SCHEDULE_EXACT_ALARM` or Unrestricted battery) so Samsung One UI App Standby cannot batch
+     * or defer alarms for hours; falls back cleanly to inexact `setAndAllowWhileIdle` otherwise.
      */
     fun scheduleNextAlarm(settings: SyncSettings) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
@@ -221,8 +233,26 @@ class SyncManager(
         val triggerAt = SystemClock.elapsedRealtime() + intervalMs
         val pi = alarmPendingIntent()
         runCatching {
-            alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi)
+            if (canScheduleExactAlarms(alarmManager)) {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    triggerAt,
+                    pi
+                )
+            } else {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    triggerAt,
+                    pi
+                )
+            }
         }
+    }
+
+    /** Returns true when the OS allows HealthBridge to schedule exact Doze watchdog alarms. */
+    private fun canScheduleExactAlarms(alarmManager: AlarmManager): Boolean {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            alarmManager.canScheduleExactAlarms()
     }
 
     /** Cancels the Doze watchdog alarm when auto-sync is disabled. */
@@ -231,6 +261,7 @@ class SyncManager(
         runCatching { alarmManager.cancel(alarmPendingIntent()) }
     }
 
+    /** Builds the immutable broadcast [PendingIntent] targeting [SyncAlarmReceiver]. */
     private fun alarmPendingIntent(): PendingIntent {
         val intent = Intent(context, SyncAlarmReceiver::class.java).apply {
             action = SyncAlarmReceiver.ACTION_SYNC_ALARM
@@ -247,7 +278,10 @@ class SyncManager(
      * Enqueues an immediate expedited one-time [HealthSyncWorker] (used by [SyncAlarmReceiver]
      * when waking during Doze and detecting that the periodic job has been deferred).
      */
-    fun enqueueExpeditedCatchUpSync(trigger: String = "Scheduled") {
+    fun enqueueExpeditedCatchUpSync(
+        trigger: String = "Scheduled",
+        replaceExisting: Boolean = true
+    ) {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
@@ -264,7 +298,7 @@ class SyncManager(
 
         WorkManager.getInstance(context).enqueueUniqueWork(
             CATCHUP_WORK_NAME,
-            ExistingWorkPolicy.KEEP,
+            if (replaceExisting) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
             builder.build()
         )
     }

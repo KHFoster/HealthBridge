@@ -1,7 +1,7 @@
 # HealthBridge Roadmap & Multi-Device Handoff
 
 Current pre-1.0 versions:
-- **Android App:** `v0.9.3` (`app/build.gradle.kts`, version callout in **Settings**, includes Workout Plan + Traffic Map Zoom controls)
+- **Android App:** `v0.9.5` (`app/build.gradle.kts`, includes exact-alarm direct-in-Doze sync, 1-tap Battery Unrestricted & Exact Alarm checks, Workout Plan & Traffic Map Zoom controls)
 - **Raspberry Pi Server & Dashboard:** `v0.9.4` (`raspberry-pi/server.py`, `raspberry-pi/static/index.html`, `/healthz`)
 
 ---
@@ -35,8 +35,8 @@ Repeated presses on buttons with multiple views cycle cleanly between sub-views 
 ### 3. Hardware & Physical Switch Integration (`v1.0.0` Prep)
 - [x] Wired physical Cherry MX GPIO button listener (`raspberry-pi/gpio_buttons.py`, active-LOW on Pins 11, 13, 15, 16, 18 with Pin 14 common GND + 180 ms debounce) → Server-Sent Events (`/api/events`) + remote test trigger (`POST /api/buttons/<1-5>`) calling `pressButton(n)` in `index.html` (`v0.9.4`).
 - [x] Enabled `LAN Only Liveview` on both X1C printers and installed `ffmpeg` on the Raspberry Pi for static camera snapshots on Button 5.
+- [x] Confirmed overnight Android background sync (`v0.9.5` exact-alarm `SyncAlarmReceiver` Doze watchdog + Battery Unrestricted + Exact Alarms).
 - [ ] Complete enclosure assembly & internal wiring per [`docs/images/switch-wiring-diagram.png`](docs/images/switch-wiring-diagram.png) and [`docs/images/power-wiring-diagram.png`](docs/images/power-wiring-diagram.png).
-- [ ] Confirm overnight Android background sync (`SyncAlarmReceiver` Doze watchdog + `HealthSyncWorker` OS `stopReason` logging) over several days.
 
 ---
 

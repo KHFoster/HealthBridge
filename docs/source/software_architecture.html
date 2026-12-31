@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>HealthBridge Software Architecture &amp; Data Flow</title>
+<style>
+  :root {
+    --bg: #110f10;
+    --surface: #1b1719;
+    --surface-alt: #241f21;
+    --border: #332b2f;
+    --burgundy: #c93b4b;
+    --burgundy-dim: rgba(201, 59, 75, 0.16);
+    --gold: #c8b097;
+    --gold-strong: #dec8b0;
+    --gold-dim: rgba(200, 176, 151, 0.14);
+    --green: #6bc98c;
+    --green-dim: rgba(107, 201, 140, 0.13);
+    --text: #f5eee8;
+    --text-soft: #d5c9c0;
+    --muted: #9b8e87;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    width: 1440px;
+    height: 860px;
+    overflow: hidden;
+    background: radial-gradient(circle at 18% 12%, rgba(201, 59, 75, 0.11), transparent 44%),
+                radial-gradient(circle at 84% 85%, rgba(200, 176, 151, 0.09), transparent 45%),
+                var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    padding: 26px 32px 24px;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 18px;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 14px;
+  }
+  .title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .logo-badge {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: linear-gradient(145deg, var(--burgundy), #8d2230);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 20px;
+    color: #fff;
+    box-shadow: 0 4px 16px rgba(201, 59, 75, 0.35);
+  }
+  h1 {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .subtitle {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .leg-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-soft);
+    white-space: nowrap;
+  }
+  .leg-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .leg-dot.lan { background: var(--burgundy); box-shadow: 0 0 6px var(--burgundy); }
+  .leg-dot.sse { background: var(--gold); }
+  .leg-dot.ext { background: var(--green); }
+
+  /* Main 3-Column Stage with Arrows */
+  .stage {
+    position: relative;
+    display: grid;
+    grid-template-columns: 382px 58px 474px 58px 404px;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .tier {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px 15px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    min-height: 0;
+  }
+  .tier.pi {
+    border-color: rgba(201, 59, 75, 0.45);
+    box-shadow: 0 0 0 1px rgba(201, 59, 75, 0.12) inset;
+  }
+  .tier.kiosk {
+    border-color: rgba(200, 176, 151, 0.42);
+  }
+
+  .tier-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tier-title {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+  }
+  .tier-sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .tag {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .tag.burgundy { background: var(--burgundy-dim); color: #ff8e99; border: 1px solid rgba(201, 59, 75, 0.4); }
+  .tag.gold { background: var(--gold-dim); color: var(--gold-strong); border: 1px solid rgba(200, 176, 151, 0.35); }
+  .tag.green { background: var(--green-dim); color: var(--green); border: 1px solid rgba(107, 201, 140, 0.35); }
+
+  .card {
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .card.accent-burgundy { border-left: 3px solid var(--burgundy); }
+  .card.accent-gold { border-left: 3px solid var(--gold); }
+  .card.accent-green { border-left: 3px solid var(--green); }
+
+  .card-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .code-pill {
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 10px;
+    color: var(--gold);
+    background: rgba(200, 176, 151, 0.1);
+    padding: 2px 6px;
+    border-radius: 5px;
+  }
+  .card-body {
+    font-size: 11.2px;
+    line-height: 1.42;
+    color: var(--text-soft);
+  }
+  .card-body strong { color: var(--text); font-weight: 600; }
+
+  /* Compact 2-col module grid inside Pi server */
+  .mod-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .mod {
+    background: rgba(17, 15, 16, 0.55);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 8px;
+  }
+  .mod-name {
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--gold-strong);
+  }
+  .mod-desc {
+    font-size: 10.3px;
+    color: var(--text-soft);
+    line-height: 1.32;
+    margin-top: 2px;
+  }
+
+  /* 5-Button Stack in Kiosk column */
+  .btn-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .btn-row {
+    display: grid;
+    grid-template-columns: 36px 1fr auto;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 9px;
+    border-radius: 9px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+  }
+  .keycap {
+    width: 34px;
+    height: 30px;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 12px;
+    color: #141112;
+    background: linear-gradient(155deg, #dfd0be, #b49a7f);
+    box-shadow: 0 2px 0 #7b6653;
+  }
+  .keycap.sw1 {
+    color: #fff;
+    background: linear-gradient(155deg, #dc4a5b, #9c2534);
+    box-shadow: 0 2px 0 #661721;
+  }
+  .btn-views {
+    font-size: 11.4px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.25;
+  }
+  .btn-sub {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+  .dots {
+    font-size: 10px;
+    color: var(--gold);
+    font-weight: 700;
+    letter-spacing: 2px;
+  }
+
+  /* Connectors between columns */
+  .connector {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    padding: 16px 0;
+  }
+  .arrow-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+  }
+  .arrow-lbl {
+    font-size: 9.5px;
+    font-weight: 700;
+    text-align: center;
+    color: var(--text-soft);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .arrow-lbl.gold { color: var(--gold-strong); }
+  .arrow-lbl.burgundy { color: #ff9ba5; }
+
+  /* Bottom strip: External & LAN Integrations */
+  .bottom-strip {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 16px;
+    display: grid;
+    grid-template-columns: 185px 1fr;
+    align-items: center;
+    gap: 14px;
+  }
+  .strip-label {
+    border-right: 1px solid var(--border);
+    padding-right: 12px;
+  }
+  .strip-label h2 {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--gold-strong);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .strip-label p {
+    font-size: 10.5px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .sources {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 9px;
+  }
+  .src-chip {
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .src-chip.lan { border-top: 2px solid var(--burgundy); }
+  .src-chip.ext { border-top: 2px solid var(--green); }
+  .src-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .src-badge {
+    font-size: 8.8px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+  .src-chip.lan .src-badge { color: #ff8e99; }
+  .src-chip.ext .src-badge { color: var(--green); }
+  .src-detail {
+    font-size: 9.8px;
+    color: var(--muted);
+    line-height: 1.28;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="title-wrap">
+      <div class="logo-badge">♥</div>
+      <div>
+        <h1>HealthBridge — Software Architecture &amp; Data Flow</h1>
+        <div class="subtitle">Local-first Android Companion (Kotlin / Compose) &nbsp;→&nbsp; Zero-Dependency Pi 3 Hub (Python 3 / SQLite) &nbsp;→&nbsp; JRP7002 1024×600 Kiosk + 5× Cherry MX</div>
+      </div>
+    </div>
+    <div class="legend">
+      <span class="leg-pill"><span class="leg-dot lan"></span>Home LAN Only</span>
+      <span class="leg-pill"><span class="leg-dot sse"></span>SSE / GPIO Push</span>
+      <span class="leg-pill"><span class="leg-dot ext"></span>Cached External Feeds</span>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- Column 1: Android App -->
+    <section class="tier">
+      <div class="tier-head">
+        <div>
+          <div class="tier-title">1. Android App</div>
+          <div class="tier-sub">Kotlin • Jetpack Compose • API 26–37</div>
+        </div>
+        <span class="tag burgundy">v0.9.5</span>
+      </div>
+
+      <div class="card accent-burgundy">
+        <div class="card-title">
+          <span>Samsung Health → Health Connect</span>
+          <span class="code-pill">HealthConnectRepository</span>
+        </div>
+        <div class="card-body">
+          Reads &amp; aggregates deduplicated <strong>Steps, Distance, HR / RHR, SpO2, Sleep Stages, Workouts, Calories, Weight/Body Fat</strong>, and <strong>YTD Steps</strong> into a schema v1 JSON payload.
+        </div>
+      </div>
+
+      <div class="card accent-burgundy">
+        <div class="card-title">
+          <span>Doze-Resilient Sync Engine</span>
+          <span class="code-pill">SyncManager</span>
+        </div>
+        <div class="card-body">
+          • <strong>WorkManager</strong> periodic background sync + <strong>Wi-Fi Reconnect</strong> catch-up<br/>
+          • <strong>SyncAlarmReceiver</strong> (<code>setAndAllowWhileIdle</code> + WakeLock) syncs directly during overnight Deep Doze<br/>
+          • <strong>Mutex</strong> lock + 25-entry DataStore <strong>Sync Log</strong> + 1-tap Unrestricted Battery check
+        </div>
+      </div>
+
+      <div class="card accent-gold">
+        <div class="card-title">
+          <span>Remote Pi Control &amp; Settings</span>
+          <span class="code-pill">PiApiClient</span>
+        </div>
+        <div class="card-body">
+          3-tab Material 3 UI (<strong>Bridge</strong>, <strong>Calendars</strong>, <strong>Settings</strong>) pushes configuration over LAN: <strong>Google/Outlook <code>.ics</code></strong> feeds, <strong>Weather Location</strong>, <strong>Traffic Map Zoom (<code>z9–z14</code>)</strong>, <strong>Workout Sheet</strong>, and <strong>Yearly Step Goal</strong>.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Android 17 Local Network Ready</span>
+          <span class="code-pill">ACCESS_LOCAL_NETWORK</span>
+        </div>
+        <div class="card-body">
+          Runtime LAN permission flow + optional Bearer token auth targeting <code>http://raspberrypi.local:8000</code> with zero cloud relays.
+        </div>
+      </div>
+    </section>
+
+    <!-- Connector 1 -> 2 -->
+    <div class="connector">
+      <div class="arrow-block">
+        <div class="arrow-lbl burgundy">POST<br/>/api/health</div>
+        <svg width="48" height="18" viewBox="0 0 48 18"><line x1="2" y1="9" x2="38" y2="9" stroke="#c93b4b" stroke-width="2.4"/><polygon points="36,3 46,9 36,15" fill="#c93b4b"/></svg>
+      </div>
+      <div class="arrow-block">
+        <div class="arrow-lbl gold">Config<br/>CRUD</div>
+        <svg width="48" height="18" viewBox="0 0 48 18"><polygon points="12,3 2,9 12,15" fill="#c8b097"/><line x1="10" y1="9" x2="38" y2="9" stroke="#c8b097" stroke-width="2"/><polygon points="36,3 46,9 36,15" fill="#c8b097"/></svg>
+      </div>
+    </div>
+
+    <!-- Column 2: Raspberry Pi 3 Server -->
+    <section class="tier pi">
+      <div class="tier-head">
+        <div>
+          <div class="tier-title">2. Raspberry Pi 3 Server</div>
+          <div class="tier-sub">Pure Python 3 Stdlib • ~25 MB RAM • systemd</div>
+        </div>
+        <span class="tag burgundy">v0.9.4</span>
+      </div>
+
+      <div class="card accent-burgundy">
+        <div class="card-title">
+          <span>HTTP Router &amp; SQLite WAL Store</span>
+          <span class="code-pill">server.py</span>
+        </div>
+        <div class="card-body">
+          <strong>ThreadingHTTPServer</strong> on port <code>8000</code> serves the SPA, REST APIs, and optional Bearer auth. Persists health payloads in <strong>SQLite WAL</strong> (auto-pruned to 200 rows) while caching external feeds in RAM to minimize microSD wear.
+        </div>
+      </div>
+
+      <div class="mod-grid">
+        <div class="mod">
+          <div class="mod-name">calendar_ics.py</div>
+          <div class="mod-desc">RFC 5545 parser + recurrence expansion for Google &amp; Outlook feeds (5m cache).</div>
+        </div>
+        <div class="mod">
+          <div class="mod-name">weather_client.py</div>
+          <div class="mod-desc">Open-Meteo current, 4-part daypart, hourly &amp; 7-day forecast + sunrise/sunset.</div>
+        </div>
+        <div class="mod">
+          <div class="mod-name">workout_client.py</div>
+          <div class="mod-desc">Google Sheets CSV calendar-grid parser: Today, Next Up, Week strip &amp; Big Three.</div>
+        </div>
+        <div class="mod">
+          <div class="mod-name">local_brief_client.py</div>
+          <div class="mod-desc">NWS alerts, US AQI, RAM-cached TomTom flow/incident proxy &amp; Local News RSS.</div>
+        </div>
+        <div class="mod">
+          <div class="mod-name">bambu_client.py</div>
+          <div class="mod-desc">Stdlib TLS MQTT subscriber + on-demand <code>ffmpeg</code> RTSPS camera frames (2× X1C).</div>
+        </div>
+        <div class="mod">
+          <div class="mod-name">homelab_client.py</div>
+          <div class="mod-desc">Polls Ubuntu <code>homelab_agent.py</code>, Pi-hole v6 HTTPS API, &amp; LAN/WAN ping history.</div>
+        </div>
+      </div>
+
+      <div class="card accent-gold">
+        <div class="card-title">
+          <span>Physical Switch Listener &amp; SSE Broker</span>
+          <span class="code-pill">gpio_buttons.py</span>
+        </div>
+        <div class="card-body">
+          Watches <strong>Pins 11, 13, 15, 16, 18</strong> (active-LOW to Pin 14 GND, internal pull-ups, 180 ms debounce via <code>gpiozero</code>) + remote <code>POST /api/buttons/1–5</code>. Broadcasts instant events over <code>GET /api/events</code>.
+        </div>
+      </div>
+    </section>
+
+    <!-- Connector 2 -> 3 -->
+    <div class="connector">
+      <div class="arrow-block">
+        <div class="arrow-lbl">JSON Poll<br/>(Active Only)</div>
+        <svg width="48" height="18" viewBox="0 0 48 18"><polygon points="12,3 2,9 12,15" fill="#9b8e87"/><line x1="10" y1="9" x2="38" y2="9" stroke="#9b8e87" stroke-width="2"/><polygon points="36,3 46,9 36,15" fill="#9b8e87"/></svg>
+      </div>
+      <div class="arrow-block">
+        <div class="arrow-lbl gold">SSE Push<br/>/api/events</div>
+        <svg width="48" height="18" viewBox="0 0 48 18"><line x1="2" y1="9" x2="38" y2="9" stroke="#c8b097" stroke-width="2.4"/><polygon points="36,3 46,9 36,15" fill="#c8b097"/></svg>
+      </div>
+    </div>
+
+    <!-- Column 3: Kiosk Dashboard -->
+    <section class="tier kiosk">
+      <div class="tier-head">
+        <div>
+          <div class="tier-title">3. JRP7002 Kiosk UI</div>
+          <div class="tier-sub">Single-Tab Chromium • 1024×600 Non-Touch</div>
+        </div>
+        <span class="tag gold">index.html</span>
+      </div>
+
+      <div class="card accent-gold">
+        <div class="card-title">
+          <span>Zero-Scroll SPA &amp; Power-Aware Polling</span>
+          <span class="code-pill">EventSource</span>
+        </div>
+        <div class="card-body">
+          Zero external JS frameworks; inline SVG charts &amp; Esri Dark Gray tile map. Pauses background polling &amp; slow auto-scroll whenever a view is hidden or Screen Off is active.
+        </div>
+      </div>
+
+      <div class="btn-list">
+        <div class="btn-row">
+          <div class="keycap sw1">1</div>
+          <div>
+            <div class="btn-views">Screen On / Off</div>
+            <div class="btn-sub">GPIO17 (Pin 11) • Pure-black overlay</div>
+          </div>
+          <span class="dots">—</span>
+        </div>
+        <div class="btn-row">
+          <div class="keycap">2</div>
+          <div>
+            <div class="btn-views">Clock Face + Live Weather</div>
+            <div class="btn-sub">GPIO27 (Pin 13) • Ambient desk display</div>
+          </div>
+          <span class="dots">●</span>
+        </div>
+        <div class="btn-row">
+          <div class="keycap">3</div>
+          <div>
+            <div class="btn-views">Health Dashboard ⇄ Workout Plan</div>
+            <div class="btn-sub">GPIO22 (Pin 15) • Today/YTD ⇄ Sheets</div>
+          </div>
+          <span class="dots">●○</span>
+        </div>
+        <div class="btn-row">
+          <div class="keycap">4</div>
+          <div>
+            <div class="btn-views">Calendar ⇄ Traffic Map &amp; Alerts</div>
+            <div class="btn-sub">GPIO23 (Pin 16) • Schedule ⇄ Map/NWS/News</div>
+          </div>
+          <span class="dots">●○</span>
+        </div>
+        <div class="btn-row">
+          <div class="keycap">5</div>
+          <div>
+            <div class="btn-views">3D Printers ⇄ Home Server</div>
+            <div class="btn-sub">GPIO24 (Pin 18) • 2× X1C ⇄ Docker/Pi-hole</div>
+          </div>
+          <span class="dots">●○</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Diagnostics &amp; Remote Testing</span>
+          <span class="code-pill">/healthz • ?demo=1</span>
+        </div>
+        <div class="card-body">
+          Footer verifies UI vs API version parity; keys <strong>1–5 / R / D</strong> and <code>POST /api/buttons/1–5</code> mirror physical Cherry MX switches for headless testing.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bottom-strip">
+    <div class="strip-label">
+      <h2>Data Sources</h2>
+      <p>Server-side fetch &amp; RAM cache keeps keys off the browser</p>
+    </div>
+    <div class="sources">
+      <div class="src-chip lan">
+        <div class="src-top"><span>Bambu Lab X1C</span><span class="src-badge">LAN</span></div>
+        <div class="src-detail">TLS MQTT :8883 + RTSPS :322 snapshots (AMS / AMS 2 Pro)</div>
+      </div>
+      <div class="src-chip lan">
+        <div class="src-top"><span>Ubuntu &amp; Pi-hole</span><span class="src-badge">LAN</span></div>
+        <div class="src-detail"><code>homelab_agent.py</code> (:8787), Docker, Pi-hole v6 HTTPS, ICMP ping</div>
+      </div>
+      <div class="src-chip ext">
+        <div class="src-top"><span>Calendars</span><span class="src-badge">HTTPS</span></div>
+        <div class="src-detail">Google Calendar &amp; Outlook / M365 private <code>.ics</code> feeds</div>
+      </div>
+      <div class="src-chip ext">
+        <div class="src-top"><span>Workout Sheet</span><span class="src-badge">HTTPS</span></div>
+        <div class="src-detail">Published Google Sheets CSV calendar-grid workout plan</div>
+      </div>
+      <div class="src-chip ext">
+        <div class="src-top"><span>Weather &amp; NWS</span><span class="src-badge">HTTPS</span></div>
+        <div class="src-detail">Open-Meteo forecast &amp; US AQI + <code>api.weather.gov</code> alerts</div>
+      </div>
+      <div class="src-chip ext">
+        <div class="src-top"><span>Traffic &amp; News</span><span class="src-badge">HTTPS</span></div>
+        <div class="src-detail">Esri Dark Gray tiles + TomTom Flow/Incidents + geo News RSS</div>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -119,10 +119,12 @@ def _road_priority_tier(road_label: str, text: str, delay_min: int | None = None
 
 
 def _utc_now_iso() -> str:
+    """Return the current UTC timestamp formatted as an ISO-8601 string ending in 'Z'."""
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def _clean_text(text: str | None) -> str:
+    """Unescape HTML entities and collapse redundant whitespace."""
     if not text:
         return ""
     cleaned = html.unescape(text)
@@ -583,6 +585,7 @@ class LocalBriefClient:
         refresh_seconds: int = DEFAULT_LOCAL_BRIEF_REFRESH_SEC,
         timeout_seconds: int = 8,
     ) -> None:
+        """Initialize the local brief client backed by `weather_client` and optional `traffic_config.json`."""
         self.weather_client = weather_client
         self.config_file = config_file
         self.env_tomtom_key = (
@@ -592,7 +595,7 @@ class LocalBriefClient:
         self.timeout_seconds = timeout_seconds
         self._lock = threading.Lock()
         self._cached_payload: dict[str, Any] | None = None
-        self._cached_loc_key: tuple[str, float, float, bool] | None = None
+        self._cached_loc_key: tuple[str, float, float, bool, int] | None = None
         self._cached_at_mono: float = 0.0
         # Small bounded RAM cache for proxied TomTom PNG tiles: (layer, z, x, y) -> (mono_ts, png_bytes)
         self._tile_cache: dict[tuple[str, int, int, int], tuple[float, bytes]] = {}
@@ -615,10 +618,12 @@ class LocalBriefClient:
         return key, zoom
 
     def has_tomtom_key(self) -> bool:
+        """Return True when a TomTom API key is available from file or environment."""
         key, _ = self._load_traffic_config()
         return bool(key)
 
     def get_traffic_config_redacted(self) -> dict[str, Any]:
+        """Return map zoom and provider status with the TomTom API key redacted."""
         key, zoom = self._load_traffic_config()
         return {
             "configured": bool(key),
@@ -629,6 +634,7 @@ class LocalBriefClient:
         }
 
     def save_traffic_config(self, tomtom_api_key: str | None = None, zoom: int | None = None) -> dict[str, Any]:
+        """Persist zoom (`9..14`) and/or TomTom API key to gitignored `traffic_config.json`."""
         if self.config_file is None:
             raise ValueError("Traffic config file path is not configured")
         if tomtom_api_key is None and zoom is None:
@@ -653,6 +659,7 @@ class LocalBriefClient:
         return self.get_traffic_config_redacted()
 
     def clear_traffic_config(self) -> dict[str, Any]:
+        """Remove `traffic_config.json`, reset zoom to default, and clear tile/feed caches."""
         if self.config_file and self.config_file.is_file():
             self.config_file.unlink()
         with self._lock:
@@ -661,9 +668,11 @@ class LocalBriefClient:
         return self.get_traffic_config_redacted()
 
     def is_configured(self) -> bool:
+        """Return True when the shared Weather Forecast Location is configured."""
         return bool(self.weather_client and self.weather_client.is_configured())
 
     def _http_get(self, url: str, accept: str = "*/*") -> bytes:
+        """Perform a GET request with HealthBridge User-Agent and timeout."""
         req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
         with urlopen(req, timeout=self.timeout_seconds) as resp:
             return resp.read()
@@ -710,6 +719,7 @@ class LocalBriefClient:
         return png, 200, "ok"
 
     def _fetch_nws_alerts(self, lat: float, lon: float) -> tuple[list[dict[str, Any]], str | None]:
+        """Fetch active National Weather Service alerts for `(lat, lon)`."""
         url = f"{NWS_ALERTS_URL}?point={lat:.4f},{lon:.4f}"
         try:
             raw = json.loads(self._http_get(url, accept="application/geo+json").decode("utf-8"))
@@ -718,6 +728,7 @@ class LocalBriefClient:
             return [], f"NWS alerts unavailable ({type(exc).__name__})"
 
     def _fetch_aqi(self, lat: float, lon: float) -> dict[str, Any] | None:
+        """Fetch current US AQI and PM2.5 from Open-Meteo Air Quality API."""
         url = f"{OPEN_METEO_AQI_URL}?latitude={lat:.4f}&longitude={lon:.4f}&current=us_aqi,pm2_5"
         try:
             raw = json.loads(self._http_get(url, accept="application/json").decode("utf-8"))
@@ -732,7 +743,8 @@ class LocalBriefClient:
             return None
 
     def _fetch_tomtom_incidents(self, lat: float, lon: float, api_key: str) -> tuple[list[dict[str, Any]], str | None]:
-        # ~15-mile radius around center (~0.22 deg lat, adjusted for longitude cosine)
+        """Fetch live TomTom Traffic Incidents v5 within ~15 miles of `(lat, lon)`."""
+        # ~15-mile radius around center (~0.20 deg lat, adjusted for longitude cosine)
         d_lat = 0.20
         d_lon = 0.20 / max(0.3, math.cos(math.radians(lat)))
         bbox = f"{lon - d_lon:.4f},{lat - d_lat:.4f},{lon + d_lon:.4f},{lat + d_lat:.4f}"
@@ -757,6 +769,7 @@ class LocalBriefClient:
             return [], f"TomTom incidents unavailable ({type(exc).__name__})"
 
     def _fetch_traffic_rss(self, location_name: str) -> tuple[list[dict[str, Any]], str | None]:
+        """Fetch location-scoped road traffic RSS headlines as a zero-key fallback."""
         city, state_full = _split_city_state(location_name)
         if not city:
             return [], None
@@ -774,6 +787,7 @@ class LocalBriefClient:
             return [], f"Traffic feed unavailable ({type(exc).__name__})"
 
     def _fetch_local_news(self, location_name: str) -> tuple[list[dict[str, Any]], str | None]:
+        """Fetch geo-scoped local news headlines RSS for `location_name`."""
         if not location_name:
             return [], None
         url = f"https://news.google.com/rss/headlines/section/geo/{quote(location_name)}?hl=en-US&gl=US&ceid=US:en"

@@ -211,16 +211,21 @@ def collect_metrics() -> dict[str, Any]:
 
 
 class AgentHandler(BaseHTTPRequestHandler):
+    """HTTP request handler serving `/healthz` and optional-auth `/metrics` JSON snapshots."""
+
     def log_message(self, fmt: str, *args: Any) -> None:
-        return  # Keep journald quiet
+        """Suppress per-request access logs to keep systemd journald quiet."""
+        return
 
     def _authorized(self) -> bool:
+        """Verify optional Bearer token via constant-time comparison when HOMELAB_AGENT_TOKEN is set."""
         if not TOKEN:
             return True
         auth = self.headers.get("Authorization", "")
         return auth.startswith("Bearer ") and hmac.compare_digest(auth[7:].strip(), TOKEN)
 
     def _send_json(self, code: HTTPStatus, payload: dict[str, Any]) -> None:
+        """Serialize `payload` as UTF-8 JSON with `Cache-Control: no-store`."""
         body = json.dumps(payload).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -230,6 +235,7 @@ class AgentHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:
+        """Route `GET /healthz` and `GET /metrics` requests."""
         if self.path.rstrip("/") == "/healthz":
             self._send_json(HTTPStatus.OK, {"status": "ok"})
             return
@@ -243,6 +249,7 @@ class AgentHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    """Start the Ubuntu homelab metrics HTTP server until interrupted."""
     server = ThreadingHTTPServer((HOST, PORT), AgentHandler)
     print(f"HealthBridge Ubuntu Homelab Agent listening on http://{HOST}:{PORT}/metrics")
     try:
