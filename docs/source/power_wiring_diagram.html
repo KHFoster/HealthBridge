@@ -144,16 +144,16 @@
     x: 560, y: b4090Y + 48, "font-size": 10, "font-weight": 700, fill: "#d5dce0", "text-anchor": "middle"
   }, "Adafruit #4090 • Downstream USB-C (2× 5.1kΩ CC)"));
 
-  // 8 through-hole pads along bottom row: GND, VBUS, SBU2, CC1, D-, D+, SBU1, CC2
+  // 8 through-hole pads along bottom row (USB-C facing up): CC2, SBU1, D+, D-, CC1, SBU2, VBUS, GND
   const pads4090 = [
-    { label: "GND",  active: true,  color: BLK },
-    { label: "VBUS", active: true,  color: RED },
-    { label: "SBU2", active: false, color: "#888888" },
-    { label: "CC1",  active: false, color: "#888888" },
-    { label: "D-",   active: false, color: "#888888" },
-    { label: "D+",   active: false, color: "#888888" },
-    { label: "SBU1", active: false, color: "#888888" },
     { label: "CC2",  active: false, color: "#888888" },
+    { label: "SBU1", active: false, color: "#888888" },
+    { label: "D+",   active: false, color: "#888888" },
+    { label: "D-",   active: false, color: "#888888" },
+    { label: "CC1",  active: false, color: "#888888" },
+    { label: "SBU2", active: false, color: "#888888" },
+    { label: "VBUS", active: true,  color: RED },
+    { label: "GND",  active: true,  color: BLK },
   ];
 
   const padStartX = b4090X + 26;
@@ -186,9 +186,9 @@
     }));
   });
 
-  // Unused pads bracket note on right of #4090
-  const ncX1 = padPos4090["SBU2"].x - 8;
-  const ncX2 = padPos4090["CC2"].x + 8;
+  // Unused pads bracket note on left of #4090
+  const ncX1 = padPos4090["CC2"].x - 8;
+  const ncX2 = padPos4090["SBU2"].x + 8;
   gLabels.appendChild(el("path", {
     d: `M ${ncX1} ${padY4090 + 13} L ${ncX1} ${padY4090 + 18} L ${ncX2} ${padY4090 + 18} L ${ncX2} ${padY4090 + 13}`,
     fill: "none", stroke: "#9a9a9a", "stroke-width": 1.3
@@ -468,8 +468,8 @@
   });
 
   // Unused pads bracket
-  const uX1 = p4090["SBU2"].x - 8;
-  const uX2 = p4090["CC2"].x + 8;
+  const uX1 = p4090["CC2"].x - 8;
+  const uX2 = p4090["SBU2"].x + 8;
   gLabels.appendChild(el("path", {
     d: `M ${uX1} ${p4090Y + 12} L ${uX1} ${p4090Y + 17} L ${uX2} ${p4090Y + 17} L ${uX2} ${p4090Y + 12}`,
     fill: "none", stroke: "#9c9c9c", "stroke-width": 1.3
@@ -593,8 +593,8 @@
   gWires.appendChild(el("circle", { cx: g4.x, cy: busGndY, r: 5.2, fill: BLK, stroke: "#ffffff", "stroke-width": 1.6 }));
 
   // Clean bus labels right in the open channel
-  gLabels.appendChild(el("text", { x: 598, y: busVbusY - 6, "font-size": 10.5, "font-weight": 800, fill: RED, "text-anchor": "middle" }, "+5V (VBUS) Star-Split"));
-  gLabels.appendChild(el("text", { x: 598, y: busGndY + 14, "font-size": 10.5, "font-weight": 800, fill: BLK, "text-anchor": "middle" }, "GND Return Star-Split"));
+  gLabels.appendChild(el("text", { x: 583, y: busVbusY - 6, "font-size": 10.5, "font-weight": 800, fill: RED, "text-anchor": "middle" }, "+5V (VBUS) Star-Split"));
+  gLabels.appendChild(el("text", { x: 583, y: busGndY + 14, "font-size": 10.5, "font-weight": 800, fill: BLK, "text-anchor": "middle" }, "GND Return Star-Split"));
 
   // ================= 5. RASPBERRY PI 3 (BOTTOM LEFT — TOP VIEW, ROTATED 180° SO PWR FACES UP) =================
   const pX = (xMm) => piBoardX + mm(85.0 - xMm);
